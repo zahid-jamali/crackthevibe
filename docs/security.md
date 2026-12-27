@@ -6,6 +6,8 @@
 - Email verification and password reset before public launch.
 - Superadmin: created only by a server-side script; TOTP 2FA mandatory.
 
+The account app uses Better Auth with database-backed sessions. Production cookies require HTTPS. The local HTTP development origin uses a host-only HttpOnly cookie for local testing. The API serves only signup, sign-in, current-session and sign-out. Email verification, reset, and superadmin provisioning with 2FA are required before their corresponding public or admin rollouts.
+
 ## Authorization
 - Check role and ownership inside every handler, not only in middleware or the UI.
 - Users cannot set role, points, status or score.

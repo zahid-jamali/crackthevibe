@@ -2,6 +2,8 @@
 
 Managed PostgreSQL through `DATABASE_URL`. SQL migrations, forward only, committed to git.
 
+Run `npm run db:migrate` to apply `api/db/migrations/`. The runner serializes migrations with a transaction lock and records each applied filename. The first migration creates Better Auth's account tables and `auth_rate_limits`. Its `expires_at` index supports scheduled deletion of expired counters.
+
 | Table | Key fields |
 |---|---|
 | users, sessions, ... | managed by the auth library, plus `role`, `banned` |

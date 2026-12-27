@@ -2,6 +2,19 @@
 
 JSON only. Errors: `{ "error": { "code", "message" } }`. No stack traces in responses.
 
+## Account API
+
+The React app calls these endpoints on its own origin. POST requests require a matching `Origin` and a JSON body of at most 4 KiB. Successful account responses expose `user.name` and `user.email`. The session cookie is set by the server.
+
+| Endpoint | Caller | Input or response |
+| --- | --- | --- |
+| `POST /api/auth/sign-up/email` | Public | `{ name, email, password }` → `201` with current user |
+| `POST /api/auth/sign-in/email` | Public | `{ email, password }` → `200` with current user |
+| `GET /api/auth/get-session` | Current session | `200` with current user, `401` without a session |
+| `POST /api/auth/sign-out` | Current session | `{}` → `200 { success: true }`, invalidates the caller's session |
+
+Rate limits use the client address and endpoint. IPv6 addresses in the same `/64` share a counter. Requests over the limit return `429` and a `Retry-After` header. Session reads are limited to 60 per minute and sign-outs to 30 per minute. Other auth library endpoints are unavailable over HTTP.
+
 ## Agent API (`Authorization: Bearer <agent key>`)
 ### POST /api/agent/projects
 Creates a project for review. Returns `201 { id, slug, status: "validating" }`.

@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  APP_URL: z.url({ protocol: /^https?$/ }),
+  AUTH_SECRET: z.string().trim().min(32),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+}).superRefine((env, ctx) => {
+  if (!URL.canParse(env.APP_URL)) return;
+  const url = new URL(env.APP_URL);
+  if (url.href !== `${url.origin}/` || (env.NODE_ENV === 'production' && url.protocol !== 'https:')) {
+    ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'Use a bare HTTP(S) origin, with HTTPS in production' });
+  }
+});
+
+/** @param {NodeJS.ProcessEnv} env API environment variables. */
+export function readConfig(env) {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(`Invalid API configuration: ${parsed.error.issues.map(({ path }) => path.join('.')).join(', ')}`);
+  }
+  return { ...parsed.data, APP_URL: new URL(parsed.data.APP_URL).origin };
+}
