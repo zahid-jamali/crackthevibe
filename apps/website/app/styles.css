@@ -1,0 +1,102 @@
+@import 'tailwindcss' source('./');
+
+:root {
+  color-scheme: light;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #f8f8f6;
+  color: #171717;
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.site-article {
+  margin-inline: auto;
+  max-width: 52rem;
+  padding: clamp(2.5rem, 8vw, 5rem) 1.25rem;
+  line-height: 1.75;
+}
+
+.site-article h1 {
+  max-width: 17ch;
+  font-size: clamp(2.3rem, 6vw, 4rem);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1.06;
+}
+
+.site-article h2 {
+  margin-top: 2.5rem;
+  font-size: clamp(1.35rem, 4vw, 1.7rem);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.site-article p, .site-article ol, .site-article ul, .site-article dl {
+  margin-top: 0.85rem;
+  color: #404040;
+}
+
+.site-article .intro {
+  margin-top: 1.5rem;
+  max-width: 65ch;
+  font-size: 1.125rem;
+}
+
+.site-article ol, .site-article ul {
+  padding-inline-start: 1.5rem;
+}
+
+.site-article ol { list-style: decimal; }
+.site-article ul { list-style: disc; }
+.site-article li + li { margin-top: 0.55rem; }
+.site-article strong, .site-article dt { color: #171717; }
+.site-article dt { font-weight: 650; }
+.site-article dd { margin-top: 0.2rem; }
+.site-article a { text-decoration: underline; text-underline-offset: 0.2em; }
+
+.site-article dl {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  padding: 1.25rem;
+  background: white;
+  border: 1px solid #dedede;
+  border-radius: 0.75rem;
+}
+
+.site-article details {
+  border-bottom: 1px solid #d4d4d4;
+  padding-block: 1rem;
+}
+
+.site-article summary { cursor: pointer; font-weight: 600; }
+
+.site-article .article-cta {
+  display: inline-block;
+  margin-top: 1.5rem;
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  background: #171717;
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.report-example {
+  margin-top: 1rem;
+  padding: 0.5rem 1.25rem 1.25rem;
+  border-left: 3px solid #525252;
+  background: white;
+}
+
+.report-example code {
+  padding: 0.125rem 0.3rem;
+  border-radius: 0.25rem;
+  background: #f0f0ee;
+  color: #171717;
+  white-space: pre-wrap;
+}

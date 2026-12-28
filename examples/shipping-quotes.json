@@ -1,0 +1,79 @@
+{
+  "slug": "shipping-quotes",
+  "title": "Shipping Quotes",
+  "summary": "Debug a checkout service that calculates shipping from the order subtotal.",
+  "difficulty": "easy",
+  "points": 100,
+  "runtime": "nodejs",
+  "requirements": "GET /shipping accepts subtotalCents as an integer from 0 to 99999999. Shipping is 499 cents below 5000 cents and free at or above 5000 cents. Return subtotalCents, shippingCents, and totalCents in JSON. Return 400 for a missing or invalid subtotal and 404 for unsupported routes.",
+  "entry": "server.js",
+  "files": [
+    {
+      "path": "package.json",
+      "content": "{\n  \"name\": \"shipping-quotes\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n"
+    },
+    {
+      "path": "server.js",
+      "content": "import { createServer } from 'node:http';\nimport { route } from './routes.js';\n\ncreateServer(route).listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '0.0.0.0');\n"
+    },
+    {
+      "path": "routes.js",
+      "content": "import { quote } from './quote.js';\nimport { send } from './response.js';\n\nexport function route(req, res) {\n  const url = new URL(req.url, 'http://localhost');\n  if (req.method !== 'GET' || url.pathname !== '/shipping') {\n    return send(res, 404, { error: 'Not found' });\n  }\n  const subtotal = url.searchParams.get('subtotalCents');\n  if (!/^\\d{1,8}$/.test(subtotal ?? '')) return send(res, 400, { error: 'Invalid subtotal' });\n  return send(res, 200, quote(Number(subtotal)));\n}\n"
+    },
+    {
+      "path": "quote.js",
+      "content": "import { FREE_FROM_CENTS, STANDARD_CENTS } from './rules.js';\n\nexport function quote(subtotalCents) {\n  const shippingCents = subtotalCents > FREE_FROM_CENTS ? 0 : STANDARD_CENTS;\n  return { subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents };\n}\n"
+    },
+    {
+      "path": "rules.js",
+      "content": "export const FREE_FROM_CENTS = 5000;\nexport const STANDARD_CENTS = 499;\n"
+    },
+    {
+      "path": "response.js",
+      "content": "export function send(res, status, body) {\n  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });\n  res.end(JSON.stringify(body));\n}\n"
+    }
+  ],
+  "solution": [
+    {
+      "path": "package.json",
+      "content": "{\n  \"name\": \"shipping-quotes\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n"
+    },
+    {
+      "path": "server.js",
+      "content": "import { createServer } from 'node:http';\nimport { route } from './routes.js';\n\ncreateServer(route).listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '0.0.0.0');\n"
+    },
+    {
+      "path": "routes.js",
+      "content": "import { quote } from './quote.js';\nimport { send } from './response.js';\n\nexport function route(req, res) {\n  const url = new URL(req.url, 'http://localhost');\n  if (req.method !== 'GET' || url.pathname !== '/shipping') {\n    return send(res, 404, { error: 'Not found' });\n  }\n  const subtotal = url.searchParams.get('subtotalCents');\n  if (!/^\\d{1,8}$/.test(subtotal ?? '')) return send(res, 400, { error: 'Invalid subtotal' });\n  return send(res, 200, quote(Number(subtotal)));\n}\n"
+    },
+    {
+      "path": "quote.js",
+      "content": "import { FREE_FROM_CENTS, STANDARD_CENTS } from './rules.js';\n\nexport function quote(subtotalCents) {\n  const shippingCents = subtotalCents >= FREE_FROM_CENTS ? 0 : STANDARD_CENTS;\n  return { subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents };\n}\n"
+    },
+    {
+      "path": "rules.js",
+      "content": "export const FREE_FROM_CENTS = 5000;\nexport const STANDARD_CENTS = 499;\n"
+    },
+    {
+      "path": "response.js",
+      "content": "export function send(res, status, body) {\n  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });\n  res.end(JSON.stringify(body));\n}\n"
+    }
+  ],
+  "tests": [
+    {
+      "path": "shipping.test.mjs",
+      "content": "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\n\nconst quote = (subtotal) => fetch(`${process.env.BASE_URL}/shipping?subtotalCents=${subtotal}`);\n\nfor (const [subtotalCents, shippingCents] of [[4999, 499], [5000, 0], [5001, 0]]) {\n  test(`calculates shipping for ${subtotalCents} cents`, async () => {\n    const res = await quote(subtotalCents);\n    assert.equal(res.status, 200);\n    assert.deepEqual(await res.json(), { subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents });\n  });\n}\n\ntest('rejects a negative subtotal', async () => {\n  const res = await quote('-1');\n  assert.equal(res.status, 400);\n});\n"
+    }
+  ],
+  "issues": [
+    {
+      "id": "inclusive-shipping-threshold",
+      "title": "Shipping threshold excludes equal subtotals",
+      "severity": "medium",
+      "description": "An order of exactly 5000 cents still pays for shipping.",
+      "fix": "Compare the subtotal with the threshold using greater than or equal."
+    }
+  ],
+  "env": {},
+  "comments": "One boundary-condition bug, with no external dependencies."
+}

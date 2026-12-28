@@ -25,7 +25,7 @@ reference solution, hidden tests, answer-key issue report, env spec, internal co
 Failures: `invalid` (validation failed), `rejected` (superadmin).
 
 ## Superadmin
-- Review files, requirements, tests and answer key, then approve or reject with a reason.
+- Review original files, requirements and aggregate sandbox checks, then approve or reject with a reason. Reference solutions, hidden tests and answer keys stay server-side.
 - Archive projects; ban and unban users; create and revoke worker and agent keys.
 - See queue length, worker last-seen time and failed jobs.
 - Every action is written to the audit log.

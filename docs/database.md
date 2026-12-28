@@ -4,6 +4,14 @@ Managed PostgreSQL through `DATABASE_URL`. SQL migrations, forward only, committ
 
 Run `npm run db:migrate` to apply `api/db/migrations/`. The runner serializes migrations with a transaction lock and records each applied filename. The first migration creates Better Auth's account tables and `auth_rate_limits`. Its `expires_at` index supports scheduled deletion of expired counters.
 
+The superadmin migration adds account roles, Better Auth's encrypted authenticator records, and the per-session TOTP verification flag used for superadmin access. Existing accounts retain standard user access.
+
+The project migration adds hashed agent and worker keys, projects, validation jobs and publication audits. Submission and its two jobs are inserted atomically. Worker results lock the project before evaluating both checks, and an admin decision publishes or rejects a pending project and writes its audit row in one statement.
+
+The submissions migration adds learner attempts and extends the queue to grade them. The active-attempt unique index covers both queued and running attempts. A worker result finishes the owned lease and records status, generic check outcomes and earned points atomically. The leaderboard groups passing attempts by account and project, taking each project's highest score.
+
+The report grading migration reserves one eligible report per account and project, including a backfill for existing passing reports. Code grading enqueues the report in the same transaction. The independent grader claims expiring leases, stores a validated integer score, and lets PostgreSQL derive the bonus from the base points. The leaderboard adds that bonus before choosing the highest score per project.
+
 | Table | Key fields |
 |---|---|
 | users, sessions, ... | managed by the auth library, plus `role`, `banned` |
@@ -22,3 +30,5 @@ Claim the oldest job that is `queued`, or `running` with an expired lease, using
 
 ## Free tier
 Keep the pool small (about 5), delete old logs, watch storage and connection limits, back up yourself.
+
+Challenge SQLite files live inside each sandbox app container and are discarded with it. Platform PostgreSQL holds the project and submission records and is reachable only by the primary services.

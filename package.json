@@ -3,35 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
   "engines": {
     "node": "^22.13.0"
   },
   "scripts": {
-    "dev:website": "node --env-file-if-exists=.env.local node_modules/next/dist/bin/next dev website --hostname 127.0.0.1 --port 3000",
-    "dev:app": "vite app",
-    "dev:api": "node --env-file-if-exists=.env.local --watch api/src/server.js",
-    "start:website": "node --env-file-if-exists=.env.local node_modules/next/dist/bin/next start website --hostname 127.0.0.1 --port 3000",
-    "start:api": "node --env-file-if-exists=.env.local api/src/server.js",
-    "db:migrate": "node --env-file-if-exists=.env.local api/db/migrate.js",
+    "dev:website": "npm run dev --workspace @vibebreak/website",
+    "dev:app": "npm run dev --workspace @vibebreak/app",
+    "dev:api": "npm run dev --workspace @vibebreak/api",
+    "start:website": "npm run start --workspace @vibebreak/website",
+    "start:api": "npm run start --workspace @vibebreak/api",
+    "start:grader": "npm run start:grader --workspace @vibebreak/api",
+    "db:migrate": "npm run db:migrate --workspace @vibebreak/api",
+    "auth:create-superadmin": "npm run auth:create-superadmin --workspace @vibebreak/api",
+    "api:key": "npm run api:key --workspace @vibebreak/api --",
     "lint": "eslint . --max-warnings 0",
     "test": "node --env-file-if-exists=.env.local --test",
     "build": "npm run build:website && npm run build:app",
-    "build:website": "node --env-file-if-exists=.env.local node_modules/next/dist/bin/next build website",
-    "build:app": "vite build app"
-  },
-  "dependencies": {
-    "better-auth": "1.7.32",
-    "next": "16.5.3",
-    "pg": "8.23.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "zod": "4.6.7"
+    "build:website": "npm run build --workspace @vibebreak/website",
+    "build:app": "npm run build --workspace @vibebreak/app"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "4.3.5",
-    "eslint": "10.17.0",
-    "postcss": "8.5.35",
-    "tailwindcss": "4.3.5",
-    "vite": "8.4.6"
+    "eslint": "10.17.0"
   }
 }

@@ -6,7 +6,9 @@
 - Email verification and password reset before public launch.
 - Superadmin: created only by a server-side script; TOTP 2FA mandatory.
 
-The account app uses Better Auth with database-backed sessions. Production cookies require HTTPS. The local HTTP development origin uses a host-only HttpOnly cookie for local testing. The API serves only signup, sign-in, current-session and sign-out. Email verification, reset, and superadmin provisioning with 2FA are required before their corresponding public or admin rollouts.
+The account app uses Better Auth with database-backed sessions. Production cookies require HTTPS. The local HTTP development origin uses a host-only HttpOnly cookie for local testing. Email verification and password reset remain release requirements for public launch.
+
+The server-side provisioning command creates a new account pending TOTP enrollment. That account receives superadmin privileges only after confirming a code. Enrollment revokes the original sessions. Subsequent superadmin sessions require a password and a TOTP challenge. Every future admin handler must require both the server-side superadmin role and the session's recorded TOTP verification. Authenticator bypass, trusted devices and self-service 2FA disable are unavailable over HTTP.
 
 ## Authorization
 - Check role and ownership inside every handler, not only in middleware or the UI.
@@ -17,6 +19,7 @@ The account app uses Better Auth with database-backed sessions. Production cooki
 - Security headers: CSP, HSTS, nosniff, frame-ancestors none, Referrer-Policy.
 - Render user text as text. Never `dangerouslySetInnerHTML` with user or LLM content.
 - File paths: relative only; reject `..`, absolute paths, backslashes and dot files.
+- The local Vite file server is scoped to the React workspace. Agent bundles and the API workspace stay outside its allowlist.
 
 ## Rate limits (starting values, store in Postgres)
 | Action | Limit |
@@ -35,11 +38,11 @@ Random 32+ bytes, prefixed by type, shown once, stored as SHA-256, revocable. On
 
 ## Secrets in challenges
 No real key or database, ever. The worker generates a fresh random value per run.
-LLM calls go to a mock server inside the test container.
+Challenge LLM calls go to a dedicated mock container on the isolated job network. It returns a fixed response and receives no platform credentials or submitted source.
 
 ## LLM grading
 The report is hostile input. Delimit it, demand strict JSON, validate it, compute the score in code.
-The LLM gets no tools.
+The report grader uses a separate primary-server provider with no tools. Its credentials are kept out of worker payloads and challenge containers.
 
 ## Server
 SSH keys only, firewall open for 22/80/443, automatic updates, non-root app user,

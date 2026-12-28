@@ -1,0 +1,20 @@
+{
+  "name": "@vibebreak/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env.local --watch src/server.js",
+    "start": "node --env-file-if-exists=../../.env.local src/server.js",
+    "start:grader": "node --env-file-if-exists=../../.env.local src/grader/run.js",
+    "db:migrate": "node --env-file-if-exists=../../.env.local db/migrate.js",
+    "auth:create-superadmin": "node --env-file-if-exists=../../.env.local scripts/create-superadmin.js",
+    "api:key": "node --env-file-if-exists=../../.env.local scripts/api-key.js"
+  },
+  "dependencies": {
+    "@vibebreak/challenge-contract": "0.1.0",
+    "better-auth": "1.7.32",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  }
+}

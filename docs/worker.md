@@ -3,21 +3,23 @@
 A standalone Node.js app. Install it on any Linux VPS, give it a key, and it starts taking jobs.
 
 ## Add a worker
-1. Superadmin: Workers -> Create -> copy the key (shown once).
-2. On the VPS: install Docker and gVisor, copy `worker/`, set `.env`:
-   `API_URL`, `WORKER_KEY`, `CONCURRENCY=2`, `DOCKER_RUNTIME=runsc`
-3. Build the runner image and start with PM2.
+1. On the primary server, run `npm run api:key -- create worker "Validation worker"` and copy the key shown once.
+2. On a dedicated Linux VPS, install Node.js 22, Docker Engine with isolated bridge gateway support, and the gVisor `runsc` runtime. Check out the repo without private environment files and install the worker workspace with `npm ci --workspace @vibebreak/worker --omit=dev`. Configure the host firewall before starting the worker.
+3. Pull `node:22-bookworm-slim` on the worker. Use its local image ID from `docker image inspect --format '{{.Id}}' node:22-bookworm-slim` as `RUNNER_IMAGE`. Set the HTTPS app origin in `API_URL` and the worker key in `WORKER_KEY`.
+4. Put the worker settings in `apps/worker/.env` and run `npm start --workspace @vibebreak/worker` from the root. Under PM2, run one worker process per host. Use an environment file readable only by the worker operator.
 
-Any number of workers can run at once. Revoking a key stops that worker.
+Workers can run on separate hosts concurrently. Startup removes containers and networks labeled for this runner and probes the image under `runsc` before claiming work. Revoking a key stops new claims and rejects authenticated requests using that key.
 
 ## One job
 1. Claim. Write files to a fresh temp folder; reject unsafe paths.
-2. Create an `--internal` Docker network with a fixed subnet per slot.
-3. Start the **app** container, then a separate **tester** container that calls it over HTTP.
+2. Create an isolated, IPv4-only `--internal` Docker bridge with subnet `172.30.90.0/29`.
+3. When requested, start a separate **mock LLM** container and wait for it to be ready. Start the **app** container, then a separate **tester** container that calls it over HTTP. An opted-in SQLite file lives on the app's fresh `/tmp` mount.
 4. Use IP addresses (Docker DNS does not work with gVisor on custom networks).
-5. Send heartbeats; report results; always remove containers, network and temp files.
+5. Send heartbeats; report results; remove containers, network and temp files in cleanup. Validation and learner submission jobs use the same isolation and limits.
 
 User code and hidden tests are never in the same container.
+
+The mock container mounts the trusted fixed-response server only. Its credential is generated for the job. The app receives that credential and the mock's private address. The report grader's provider settings remain on the primary server.
 
 ## Container flags
 `--runtime=runsc --read-only --tmpfs /tmp:size=64m --memory=512m --cpus=1 --pids-limit=128
@@ -30,10 +32,10 @@ Code is mounted read-only. No docker socket. Overall timeout 60 s, then `docker 
 - Dedicated machine: no database, no other apps, no cloud IAM permissions.
 
 ## Dependencies
-No `npm install` at run time. The runner image has an allowlist (start with `express`, `zod`).
+The sample runner uses the preloaded Node.js image and built-in modules. It does not pull images or install dependencies for a job.
 
 ## Results
-Return test names and pass/fail only. Assertion details can leak hidden tests.
+Return test names and pass/fail to the worker API only. It stores aggregate checks. Captured sandbox logs and assertion details are excluded from browser and agent responses.
 
 ## Oracle free tier
-ARM (arm64), so build images on the worker. Start with concurrency 2. Keep a setup script, since idle instances can be reclaimed.
+Use the architecture-matched Node.js image and a gVisor release supporting that host. Keep a setup script, since idle instances can be reclaimed.
