@@ -59,7 +59,7 @@ export default function Home() {
               Find and fix the bugs AI leaves behind.
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-8 text-neutral-700">
-              VibeBreak is a debugging practice platform for AI-generated Node.js projects. Read the requirements, edit a complete codebase in your browser, and check your fix against hidden tests.
+              CrackTheVibe is a debugging practice platform for AI-generated Node.js projects. Read the requirements, edit a complete codebase in your browser, and check your fix against hidden tests.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               {appUrl && <a className="rounded-lg bg-neutral-950 px-5 py-3.5 font-semibold text-white hover:bg-neutral-800" href={appUrl}>Open challenges <span aria-hidden="true">↗</span></a>}

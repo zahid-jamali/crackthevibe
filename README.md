@@ -1,6 +1,6 @@
-# VibeBreak
+# CrackTheVibe
 
-VibeBreak is a platform for practising debugging across whole AI-generated codebases.
+CrackTheVibe is a platform for practising debugging across whole AI-generated codebases.
 
 - `AGENTS.md`: rules Codex reads first
 - `.agents/skills/`: task-specific skills
@@ -11,7 +11,7 @@ VibeBreak is a platform for practising debugging across whole AI-generated codeb
 
 Use a current Node.js 22 LTS release (22.13 or newer), npm, and PostgreSQL. Run `npm ci` at the repository root to install all workspaces using the shared lockfile. Copy `.env.example` to `.env.local` and configure these values for the local app:
 
-- `DATABASE_URL` points to a local development database you created for VibeBreak.
+- `DATABASE_URL` points to a local development database you created for CrackTheVibe.
 - `APP_URL=http://127.0.0.1:5173` lets the API verify the browser origin and the website link to the app. Local development also accepts `http://localhost:5173`. Sign in on the address you plan to use.
 - `AUTH_SECRET` needs at least 32 characters of randomly generated secret material. Generate it locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 - `WEBSITE_URL=http://127.0.0.1:3000` enables canonical URLs and the sitemap for local preview. Set the real public website origin for the production build.
@@ -56,3 +56,5 @@ Invoke-RestMethod -Method Post -Uri "$env:API_URL/api/agent/projects" `
 ```
 
 See [the architecture](docs/architecture.md) for the layout and [the roadmap](docs/roadmap.md) for milestone order.
+
+For the Ubuntu deployment, use the [primary server](docs/production-primary.md) and [worker](docs/production-worker.md) runbooks and the [release-readiness checklist](docs/release-readiness.md).

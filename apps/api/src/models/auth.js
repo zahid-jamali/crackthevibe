@@ -8,7 +8,7 @@ import { twoFactor } from 'better-auth/plugins/two-factor';
  */
 export function createAuth(config, database, { provisionSuperadmin = false } = {}) {
   return betterAuth({
-    appName: 'VibeBreak',
+    appName: 'CrackTheVibe',
     database,
     baseURL: config.APP_URL,
     trustedOrigins: config.APP_ORIGINS,

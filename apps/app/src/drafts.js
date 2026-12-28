@@ -1,4 +1,8 @@
 function key(project) {
+  return `crackthevibe:draft:${project.draftOwner}:${project.id}`;
+}
+
+function oldKey(project) {
   return `vibebreak:draft:${project.draftOwner}:${project.id}`;
 }
 
@@ -6,7 +10,8 @@ function key(project) {
 export function loadDraft(project, storage) {
   const original = { files: project.files, report: '' };
   try {
-    const saved = JSON.parse((storage ?? globalThis.localStorage).getItem(key(project)));
+    const target = storage ?? globalThis.localStorage;
+    const saved = JSON.parse(target.getItem(key(project)) ?? target.getItem(oldKey(project)));
     if (!saved || !Array.isArray(saved.files)) return original;
     const changes = new Map(saved.files.filter((file) => typeof file?.path === 'string' && typeof file.content === 'string')
       .map(({ path, content }) => [path, content]));
@@ -27,6 +32,7 @@ export function storeDraft(project, draft, storage) {
     const target = storage ?? globalThis.localStorage;
     if (files.length || draft.report) target.setItem(key(project), JSON.stringify({ files, report: draft.report }));
     else target.removeItem(key(project));
+    target.removeItem(oldKey(project));
     return true;
   } catch {
     return false;

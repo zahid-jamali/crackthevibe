@@ -26,7 +26,7 @@ export default function BugReportGuide() {
           <p><strong>Cause and fix</strong> — The search function compared the raw query. Strip surrounding whitespace before applying the existing comparison.</p>
           <p><strong>Verification</strong> — Both query forms now return the same book, and an unknown title still returns an empty result.</p>
         </div>
-        <h2>Submitting a report on VibeBreak</h2>
+        <h2>Submitting a report on CrackTheVibe</h2>
         <p>Use the optional Report field in the workspace and submit it with your fix. A report can earn bonus points after the code passes. Keep the report grounded in the behavior you observed, with a separate paragraph for each issue. <Link href="/how-it-works">See how code points and report bonuses are calculated</Link>.</p>
       </article>
     </main>

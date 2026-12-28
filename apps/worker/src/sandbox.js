@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { docker } from './docker.js';
-import { isProjectPath } from '@vibebreak/challenge-contract';
+import { isProjectPath } from '@crackthevibe/challenge-contract';
 import { challengeEnvironment } from './challenge-services.js';
 
-const label = 'vibebreak.validation=1';
-const workspace = 'vibebreak-validation-';
+const label = 'crackthevibe.validation=1';
+const workspace = 'crackthevibe-validation-';
 const net = { cidr: '172.30.90.0/29', app: '172.30.90.2', tester: '172.30.90.3', mock: '172.30.90.4' };
 const harness = fileURLToPath(new URL('../harness/check.mjs', import.meta.url));
 const mockHarness = fileURLToPath(new URL('../harness/mock-llm.mjs', import.meta.url));
@@ -33,7 +33,7 @@ export async function prepareSandbox(image) {
   const networks = await docker(['network', 'ls', '-q', '--filter', `label=${label}`]);
   for (const id of networks.split(/\s+/).filter(Boolean)) await docker(['network', 'rm', id]);
   for (const entry of await readdir(tmpdir(), { withFileTypes: true })) {
-    if (!entry.isDirectory() || !/^vibebreak-validation-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+    if (!entry.isDirectory() || !/^crackthevibe-validation-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
     const path = join(tmpdir(), entry.name);
     const stat = await lstat(path);
     if (stat.isDirectory() && stat.uid === process.getuid()) await rm(path, { recursive: true, force: true });

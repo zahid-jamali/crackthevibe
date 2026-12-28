@@ -1,5 +1,5 @@
 {
-  "name": "vibebreak",
+  "name": "crackthevibe",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,20 +8,20 @@
     "node": "^22.13.0"
   },
   "scripts": {
-    "dev:website": "npm run dev --workspace @vibebreak/website",
-    "dev:app": "npm run dev --workspace @vibebreak/app",
-    "dev:api": "npm run dev --workspace @vibebreak/api",
-    "start:website": "npm run start --workspace @vibebreak/website",
-    "start:api": "npm run start --workspace @vibebreak/api",
-    "start:grader": "npm run start:grader --workspace @vibebreak/api",
-    "db:migrate": "npm run db:migrate --workspace @vibebreak/api",
-    "auth:create-superadmin": "npm run auth:create-superadmin --workspace @vibebreak/api",
-    "api:key": "npm run api:key --workspace @vibebreak/api --",
+    "dev:website": "npm run dev --workspace @crackthevibe/website",
+    "dev:app": "npm run dev --workspace @crackthevibe/app",
+    "dev:api": "npm run dev --workspace @crackthevibe/api",
+    "start:website": "npm run start --workspace @crackthevibe/website",
+    "start:api": "npm run start --workspace @crackthevibe/api",
+    "start:grader": "npm run start:grader --workspace @crackthevibe/api",
+    "db:migrate": "npm run db:migrate --workspace @crackthevibe/api",
+    "auth:create-superadmin": "npm run auth:create-superadmin --workspace @crackthevibe/api",
+    "api:key": "npm run api:key --workspace @crackthevibe/api --",
     "lint": "eslint . --max-warnings 0",
     "test": "node --env-file-if-exists=.env.local --test",
     "build": "npm run build:website && npm run build:app",
-    "build:website": "npm run build --workspace @vibebreak/website",
-    "build:app": "npm run build --workspace @vibebreak/app"
+    "build:website": "npm run build --workspace @crackthevibe/website",
+    "build:app": "npm run build --workspace @crackthevibe/app"
   },
   "devDependencies": {
     "eslint": "10.17.0"

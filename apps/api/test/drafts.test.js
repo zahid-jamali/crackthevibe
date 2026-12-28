@@ -25,3 +25,17 @@ test('editor falls back for invalid storage and ignores paths outside the origin
     setItem() { throw new Error('Storage quota'); },
   }), false);
 });
+
+test('existing drafts survive the brand change and migrate on save', () => {
+  const old = 'vibebreak:draft:alice:sample';
+  const current = 'crackthevibe:draft:alice:sample';
+  const records = new Map([[old, JSON.stringify({ files: [{ path: 'app.js', content: 'saved edit' }], report: 'notes' })]]);
+  const storage = { getItem: (name) => records.get(name) ?? null, setItem: (name, value) => records.set(name, value),
+    removeItem: (name) => records.delete(name) };
+  const draft = loadDraft(project, storage);
+  assert.equal(draft.files[0].content, 'saved edit');
+  assert.equal(storeDraft(project, draft, storage), true);
+  assert.equal(records.has(old), false);
+  assert.ok(records.has(current));
+  assert.deepEqual(loadDraft(project, storage), draft);
+});

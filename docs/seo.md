@@ -3,7 +3,7 @@
 ## Pages
 | Path | Purpose |
 |---|---|
-| / | What VibeBreak is, how it works, sample challenge |
+| / | What CrackTheVibe is, how it works, sample challenge |
 | /how-it-works | Steps, scoring |
 | /challenges, /challenges/[slug] | Public summaries (no code) |
 | /leaderboard | Ranking |

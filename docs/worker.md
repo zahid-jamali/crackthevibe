@@ -4,9 +4,9 @@ A standalone Node.js app. Install it on any Linux VPS, give it a key, and it sta
 
 ## Add a worker
 1. On the primary server, run `npm run api:key -- create worker "Validation worker"` and copy the key shown once.
-2. On a dedicated Linux VPS, install Node.js 22, Docker Engine with isolated bridge gateway support, and the gVisor `runsc` runtime. Check out the repo without private environment files and install the worker workspace with `npm ci --workspace @vibebreak/worker --omit=dev`. Configure the host firewall before starting the worker.
+2. On a dedicated Linux VPS, install Node.js 22, Docker Engine with isolated bridge gateway support, and the gVisor `runsc` runtime. Check out the repo without private environment files and install the worker workspace with `npm ci --workspace @crackthevibe/worker --omit=dev`. Configure the host firewall before starting the worker.
 3. Pull `node:22-bookworm-slim` on the worker. Use its local image ID from `docker image inspect --format '{{.Id}}' node:22-bookworm-slim` as `RUNNER_IMAGE`. Set the HTTPS app origin in `API_URL` and the worker key in `WORKER_KEY`.
-4. Put the worker settings in `apps/worker/.env` and run `npm start --workspace @vibebreak/worker` from the root. Under PM2, run one worker process per host. Use an environment file readable only by the worker operator.
+4. Put the worker settings in `apps/worker/.env` and run `npm start --workspace @crackthevibe/worker` from the root. Under PM2, run one worker process per host. Use an environment file readable only by the worker operator.
 
 Workers can run on separate hosts concurrently. Startup removes containers and networks labeled for this runner and probes the image under `runsc` before claiming work. Revoking a key stops new claims and rejects authenticated requests using that key.
 
@@ -27,7 +27,7 @@ The mock container mounts the trusted fixed-response server only. Its credential
 Code is mounted read-only. No docker socket. Overall timeout 60 s, then `docker kill`. Cap output size.
 
 ## Host
-- Refuse to start if the runtime is not `runsc` (development override only).
+- Refuse to start if the `runsc` runtime is unavailable.
 - Firewall: block traffic from the sandbox subnets to the host and to `169.254.169.254`; verify it.
 - Dedicated machine: no database, no other apps, no cloud IAM permissions.
 

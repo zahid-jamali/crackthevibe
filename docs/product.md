@@ -1,6 +1,6 @@
 # Product
 
-**VibeBreak**: find and fix the bugs AI leaves behind. Users get a whole codebase, not a snippet.
+**CrackTheVibe**: find and fix the bugs AI leaves behind. Users get a whole codebase, not a snippet.
 
 ## Roles
 - **Visitor**: website, challenge list, leaderboard.

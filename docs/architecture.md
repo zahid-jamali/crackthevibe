@@ -11,6 +11,7 @@ AI agent ──HTTPS, agent key───────┘  └──HTTPS, worker 
 - Next.js serves the public website and its search metadata.
 - A separate React app serves the signed-in experience. The app and Node.js API share an origin in production so session cookies stay on the app host.
 - The Node.js API uses routes for request dispatch, controllers for request handling, and models for database access. The auth library owns credential and session handling.
+- PostgreSQL is installed on the primary Ubuntu server, bound to loopback. The worker connects to the HTTPS API only.
 - A separate PM2 process (`grader`) grades reports through the private provider configured by `GRADER_LLM_*`.
 - An opted-in challenge can use a fixed-response mock LLM on the sandbox network and a fresh SQLite file in the app container. The mock receives only its fixture configuration.
 - Workers **pull** jobs. The primary server never connects to a worker.

@@ -12,7 +12,7 @@ function Brand() {
   return (
     <Link className="inline-flex shrink-0 items-center gap-2.5 font-semibold tracking-tight" href="/">
       <Image src={mark} alt="" width={26} height={30} className="h-7 w-6 object-contain mix-blend-multiply" />
-      <span>VibeBreak</span>
+      <span>CrackTheVibe</span>
     </Link>
   );
 }

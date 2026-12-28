@@ -34,7 +34,7 @@ export function createMockLlm({ key, model, response }) {
         }
       }
       send(res, 200, {
-        id: 'chatcmpl-vibebreak-mock',
+        id: 'chatcmpl-crackthevibe-mock',
         object: 'chat.completion',
         created: 0,
         model,

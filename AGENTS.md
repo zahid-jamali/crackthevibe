@@ -1,6 +1,6 @@
-# VibeBreak: rules for AI agents
+# CrackTheVibe: rules for AI agents
 
-VibeBreak is a platform where developers practise debugging whole AI-generated codebases.
+CrackTheVibe is a platform where developers practise debugging whole AI-generated codebases.
 Users submit **untrusted code**. Treat that fact as the centre of every design decision.
 
 ## Stack (do not change without asking)

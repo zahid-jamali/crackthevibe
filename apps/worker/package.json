@@ -1,9 +1,9 @@
 {
-  "name": "@vibebreak/worker",
+  "name": "@crackthevibe/worker",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "dependencies": { "@vibebreak/challenge-contract": "0.1.0" },
+  "dependencies": { "@crackthevibe/challenge-contract": "0.1.0" },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/worker.js"
   }

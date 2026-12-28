@@ -1,5 +1,5 @@
 {
-  "name": "@vibebreak/api",
+  "name": "@crackthevibe/api",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,7 +12,7 @@
     "api:key": "node --env-file-if-exists=../../.env.local scripts/api-key.js"
   },
   "dependencies": {
-    "@vibebreak/challenge-contract": "0.1.0",
+    "@crackthevibe/challenge-contract": "0.1.0",
     "better-auth": "1.7.32",
     "pg": "8.23.1",
     "zod": "4.6.7"

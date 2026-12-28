@@ -38,7 +38,7 @@ test('each sandbox service setup creates its own mock credential and ephemeral S
   assert.equal(old.environment.EXAMPLE_HOST, 'http://172.30.90.3:8080');
   const one = challengeEnvironment({ services }, network);
   const two = challengeEnvironment({ services }, network);
-  assert.equal(one.environment.SQLITE_PATH, '/tmp/vibebreak.sqlite');
+  assert.equal(one.environment.SQLITE_PATH, '/tmp/crackthevibe.sqlite');
   assert.equal(one.environment.LLM_BASE_URL, 'http://172.30.90.4:8000/v1');
   assert.equal(one.environment.LLM_API_KEY, one.mock.key);
   assert.notEqual(one.mock.key, two.mock.key);
@@ -47,9 +47,9 @@ test('each sandbox service setup creates its own mock credential and ephemeral S
 });
 
 test('disposable SQLite files can start with independent empty state', async (t) => {
-  const workspaces = await Promise.all([1, 2].map(() => mkdtemp(join(tmpdir(), 'vibebreak-sqlite-'))));
+  const workspaces = await Promise.all([1, 2].map(() => mkdtemp(join(tmpdir(), 'crackthevibe-sqlite-'))));
   for (const [index, directory] of workspaces.entries()) {
-    const path = join(directory, 'vibebreak.sqlite');
+    const path = join(directory, 'crackthevibe.sqlite');
     const db = new DatabaseSync(path);
     t.after(async () => { await unlink(path); await rmdir(directory); });
     try {
@@ -64,7 +64,7 @@ test('disposable SQLite files can start with independent empty state', async (t)
 });
 
 test('mock LLM returns the same response for different prompts and serves no external route', async (t) => {
-  const server = createMockLlm({ key: 'test-fixture', model: 'vibebreak-mock', response: services.llm.response }).listen(0, '127.0.0.1');
+  const server = createMockLlm({ key: 'test-fixture', model: 'crackthevibe-mock', response: services.llm.response }).listen(0, '127.0.0.1');
   t.after(() => new Promise((done) => server.close(done)));
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;

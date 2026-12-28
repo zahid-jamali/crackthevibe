@@ -39,7 +39,7 @@ try {
   try {
     await provisionSuperadmin(config, pool, account);
   } catch {
-    throw new Error('Could not create the account. Check the migration and use an email that has no VibeBreak account');
+    throw new Error('Could not create the account. Check the migration and use an email that has no CrackTheVibe account');
   }
   console.log('Account created. Sign in to the app to enroll an authenticator.');
 } catch (error) {

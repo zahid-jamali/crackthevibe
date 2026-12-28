@@ -1,4 +1,5 @@
 import './styles.css';
+import { connection } from 'next/server';
 import { SiteFooter, SiteHeader } from './SiteChrome';
 
 const siteUrl = process.env.WEBSITE_URL;
@@ -8,6 +9,7 @@ export const metadata = {
 };
 
 /** @param {{ children: import('react').ReactNode }} props */
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  if (process.env.NODE_ENV === 'production') await connection();
   return <html lang="en"><body><SiteHeader />{children}<SiteFooter /></body></html>;
 }

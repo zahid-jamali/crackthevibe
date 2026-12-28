@@ -40,7 +40,7 @@ export default function AccountPanel({
   const codeStep = challenge || Boolean(setupKey);
   const showCredentials = !user && !challenge;
   const showContext = showCredentials && !checking && !sessionError;
-  let title = registration ? 'Create your account' : 'Sign in to VibeBreak';
+  let title = registration ? 'Create your account' : 'Sign in to CrackTheVibe';
   let description = registration ? 'Create an account to open project files and submit fixes.' : 'Pick up a challenge or review your previous results.';
   let action = registration ? 'Create account' : 'Sign in';
   let progress = registration ? 'Creating account…' : 'Signing in…';
@@ -70,7 +70,7 @@ export default function AccountPanel({
       <div className={`mx-auto overflow-hidden rounded-2xl border border-neutral-300 bg-white ${showContext ? 'max-w-md lg:grid lg:max-w-4xl lg:grid-cols-[0.85fr_1fr]' : 'max-w-xl'}`}>
         {showContext && (
           <aside className="hidden bg-neutral-950 p-9 text-white lg:flex lg:flex-col lg:justify-between">
-            <p className="font-mono text-sm font-semibold">VibeBreak</p>
+            <p className="font-mono text-sm font-semibold">CrackTheVibe</p>
             <div className="mt-16">
               <p className="max-w-xs text-4xl font-semibold leading-tight tracking-tight">Your debugging workspace</p>
               <p className="mt-4 leading-7 text-neutral-300">Open a Node.js project, work through its files and check your fix against sandbox tests.</p>
@@ -78,7 +78,7 @@ export default function AccountPanel({
           </aside>
         )}
         <div className="min-w-0 p-5 sm:p-8 lg:p-10">
-          <p className={`mb-6 font-mono text-sm font-semibold ${showContext ? 'lg:hidden' : ''}`}>VibeBreak</p>
+          <p className={`mb-6 font-mono text-sm font-semibold ${showContext ? 'lg:hidden' : ''}`}>CrackTheVibe</p>
           {checking ? <p role="status">Checking your session…</p> : sessionError ? (
             <>
               <h1 className="text-3xl font-semibold tracking-tight">Account unavailable</h1>
@@ -129,7 +129,7 @@ export default function AccountPanel({
               </form>
               {showCredentials && (
                 <p className="mt-5 text-sm text-neutral-700">
-                  {registration ? 'Already have an account?' : 'New to VibeBreak?'}{' '}
+                  {registration ? 'Already have an account?' : 'New to CrackTheVibe?'}{' '}
                   <button className={secondary} disabled={pending} type="button" onClick={onChangeMode}>
                     {registration ? 'Sign in' : 'Create an account'}
                   </button>

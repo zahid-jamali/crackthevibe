@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isChallengeEnvName, isProjectPath, mockLlmVariables } from '@vibebreak/challenge-contract';
+import { isChallengeEnvName, isProjectPath, mockLlmVariables } from '@crackthevibe/challenge-contract';
 import { agentProject, decideProject, listProjects, reviewProject, submitProject } from '../models/projects.js';
 import { claimJob, extendJob, finishJob } from '../models/validation-jobs.js';
 import { leaderboard, openWorkspace, readSubmission, submitSolution } from '../models/submissions.js';

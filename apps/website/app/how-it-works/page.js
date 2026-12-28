@@ -8,8 +8,8 @@ export default function HowItWorks() {
   return (
     <main id="main" className="site-article">
       <article>
-        <h1>How VibeBreak challenges work</h1>
-        <p className="intro">Choose a Node.js project with a bug, compare its behavior with the requirements, and submit a fix. VibeBreak runs hidden tests against your submission and records the result.</p>
+        <h1>How CrackTheVibe challenges work</h1>
+        <p className="intro">Choose a Node.js project with a bug, compare its behavior with the requirements, and submit a fix. CrackTheVibe runs hidden tests against your submission and records the result.</p>
 
         <h2>From project to submission</h2>
         <ol>
