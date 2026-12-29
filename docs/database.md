@@ -16,6 +16,8 @@ The project revisions migration adds a revision number. Replacing an eligible bu
 
 The validation retry migration adds an audit action for retries. A retry resets just the two validation jobs and advances the failed revision in the same statement as its audit entry.
 
+Practice runs use a separate queue with one latest row per learner. Claims use a 90-second worker lease. Source files and request content are cleared after completion or expiry. Practice results are excluded from submissions, report grading and leaderboard totals.
+
 | Table | Key fields |
 |---|---|
 | users, sessions, ... | managed by the auth library, plus `role`, `banned` |

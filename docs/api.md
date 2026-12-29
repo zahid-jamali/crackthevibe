@@ -65,6 +65,8 @@ Replaces the calling agent's complete bundle using the same ZIP and JSON formats
 ## Worker API (`Authorization: Bearer <worker key>`)
 - `POST /api/worker/claim` with `{}` returns a five-minute lease and the application variant, test bundle, entry, environment and optional service configuration for that job, or `204` if none.
 - `POST /api/worker/heartbeat` `{ jobId }` -> extends the lease.
+- `POST /api/worker/practice-claim` with `{}` claims a practice run for 90 seconds or returns `204`. It returns draft files, the app entry and sandbox configuration, and the requested HTTP method, path and optional body.
+- `POST /api/worker/practice-result` records a bounded HTTP response or an error code from the worker holding that lease.
 - `POST /api/worker/result` `{ jobId, passed, tests: [{ name, ok }], error? }`
   Accepted only from the worker that holds the running job.
 
@@ -75,6 +77,8 @@ For a `submission` job, the application bundle is the learner's submission. A co
 - `GET /api/projects?offset=0` is public and returns published card metadata in pages of 25. Signed-in callers also receive their own solved flag for each card.
 - `GET /api/projects/{slug}/workspace` requires a session and a published challenge. It returns the title, summary, requirements, original files, entry path, and up to 20 recent attempts for that session owner.
 - `GET /api/projects/{slug}/starter.zip` requires a session and a published challenge. It downloads the same starter-only ZIP available to agents.
+- `POST /api/practice-runs/{slug}` requires a session and matching origin. The 1 MB JSON body contains `{ files, request: { method, path, body? } }`. Use the original file paths and an app-relative HTTP request path. A body is sent as JSON and is limited to 8,192 characters. Returns `202 { id, status: "queued" }`. The limit is six requests per minute per learner, with one active practice run per learner.
+- `GET /api/practice-runs/{slug}` returns `{ run }` for the caller's latest run on the published challenge, or `{ run: null }`. A finished run includes HTTP status, content type, elapsed time and at most 8 KiB of plain-text response. Practice does not affect grading or points.
 - `POST /api/submissions` requires a session and matching app origin. Send `{ slug, files, report? }` with each original path exactly once. The JSON body limit is 1 MB. Returns `201 { id, status: "queued" }`; a user may have only one queued or running attempt across challenges. The per-user limit is 10 requests per 10 minutes.
 - `GET /api/submissions/{id}` returns status, total and code points, generic check outcomes, timestamps, and report status, score and bonus. Only the submitter may read it. A different user receives `404`.
 - `GET /api/leaderboard?offset=0` is public and returns rank, display name, points and solved count in pages of 25.

@@ -11,6 +11,7 @@ const label = 'crackthevibe.validation=1';
 const workspace = 'crackthevibe-validation-';
 const net = { cidr: '172.30.90.0/29', app: '172.30.90.2', tester: '172.30.90.3', mock: '172.30.90.4' };
 const harness = fileURLToPath(new URL('../harness/check.mjs', import.meta.url));
+const practiceHarness = fileURLToPath(new URL('../harness/practice.mjs', import.meta.url));
 const mockHarness = fileURLToPath(new URL('../harness/mock-llm.mjs', import.meta.url));
 const imageId = /^sha256:[a-f0-9]{64}$/;
 
@@ -103,9 +104,10 @@ export async function runValidation(job, image) {
   let networkCreated = false;
   const started = [];
   const deadline = Date.now() + 60_000;
+  const practice = job.kind === 'practice';
   try {
     await writeBundle(appFiles, job.files);
-    await writeBundle(testFiles, job.tests);
+    await writeBundle(testFiles, practice ? [{ path: 'request.json', content: JSON.stringify(job.request) }] : job.tests);
     await createNetwork(network);
     networkCreated = true;
     const { environment, mock } = challengeEnvironment(job, net);
@@ -120,9 +122,9 @@ export async function runValidation(job, image) {
       '--workdir', '/challenge', '--env', 'HOST=0.0.0.0', '--env', 'PORT=3000', ...extraEnv,
       image, 'node', `/challenge/${job.entry}`], Math.max(1, deadline - Date.now()));
     started.push(tester);
-    const paths = job.tests.filter((file) => /\.test\.(?:js|mjs|cjs)$/.test(file.path)).map((file) => `/tests/${file.path}`);
+    const paths = practice ? [] : job.tests.filter((file) => /\.test\.(?:js|mjs|cjs)$/.test(file.path)).map((file) => `/tests/${file.path}`);
     const output = await docker(['run', ...containerArgs(tester, network, net.tester),
-      ...mount(testFiles, '/tests'), ...mount(harness, '/runner/check.mjs'), '--workdir', '/tests',
+      ...mount(testFiles, '/tests'), ...mount(practice ? practiceHarness : harness, '/runner/check.mjs'), '--workdir', '/tests',
       '--env', `BASE_URL=http://${net.app}:3000`,
       image, 'node', '/runner/check.mjs', ...paths], Math.max(1, deadline - Date.now()));
     return JSON.parse(output);

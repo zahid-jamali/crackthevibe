@@ -5,6 +5,7 @@ import { agentProject, decideProject, listProjects, publishedStarter, retryValid
 import { claimJob, extendJob, finishJob } from '../models/validation-jobs.js';
 import { leaderboard, openWorkspace, readSubmission, submitSolution } from '../models/submissions.js';
 import { listReportGrades, overrideReportGrade } from '../models/report-grades.js';
+import { claimPracticeRun, createPracticeRun, finishPracticeRun, readPracticeRun } from '../models/practice-runs.js';
 import { contentType, readBody, readInput, sendError, sendJson } from './auth.js';
 
 export const pageOffset = z.string().regex(/^(?:0|[1-9]\d{0,5})$/).transform(Number).pipe(z.number().max(100_000));
@@ -22,6 +23,26 @@ const result = heartbeat.extend({
 const empty = z.strictObject({});
 const retry = z.strictObject({ revision: z.int32().positive() });
 const submission = z.strictObject({ slug, files, report: z.string().trim().max(20_000).optional() }).refine(validText);
+const practice = z.strictObject({
+  files,
+  request: z.strictObject({
+    method: z.enum(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']),
+    path: z.string().max(2048).regex(/^\/(?!\/)[\x21-\x7e]*$/).refine((path) => !/[\\#]/.test(path)),
+    body: z.string().max(8192).optional(),
+  }).refine(({ method, body }) => !body || !['GET', 'HEAD'].includes(method)),
+}).refine(validText);
+const practiceOutcome = z.union([
+  heartbeat.extend({ error: z.enum(['challenge_unreachable', 'request_failed', 'sandbox_execution_failed']) }),
+  heartbeat.extend({
+    response: z.strictObject({
+      status: z.number().int().min(200).max(599),
+      body: z.string().max(8192).refine(validText),
+      contentType: z.string().max(200).refine(validText),
+      truncated: z.boolean(),
+      durationMs: z.number().int().min(0).max(15_000),
+    }),
+  }),
+]);
 const reportOverride = z.strictObject({
   score: z.number().int().min(0).max(100),
   reason: z.string().trim().min(1).max(1000).refine(validText),
@@ -121,6 +142,17 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
       const entry = await readSubmission(pool, actor, value);
       return entry ? sendJson(res, 200, entry) : sendError(res, 404, 'NOT_FOUND', 'Submission not found.');
     }
+    case 'createPractice': {
+      const data = await json(req, res, practice, maxPackageBytes);
+      if (!data) return;
+      const run = await createPracticeRun(pool, actor, { slug: value, ...data });
+      if (run.status === 'missing') return sendError(res, 404, 'NOT_FOUND', 'Challenge not found.');
+      if (run.status === 'invalid_files') return sendError(res, 400, 'INVALID_FILES', 'Run with the original project paths.');
+      if (run.status === 'conflict') return sendError(res, 409, 'RUN_CONFLICT', 'Wait for your active practice run to finish.');
+      return sendJson(res, 202, run);
+    }
+    case 'readPractice':
+      return sendJson(res, 200, { run: await readPracticeRun(pool, actor, value) });
     case 'decision': {
       const data = await json(req, res, decision);
       if (!data) return;
@@ -133,10 +165,17 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
       const row = await retryValidation(pool, actor, value, data.revision);
       return row ? sendJson(res, 202, row) : sendError(res, 409, 'STATE_CONFLICT', 'Only the current failed revision can be retried.');
     }
-    case 'claim': {
+    case 'claim':
+    case 'practiceClaim': {
       if (!await json(req, res, empty)) return;
-      const job = await claimJob(pool, actor);
+      const job = action === 'claim' ? await claimJob(pool, actor) : await claimPracticeRun(pool, actor);
       return job ? sendJson(res, 200, job) : res.writeHead(204).end();
+    }
+    case 'practiceResult': {
+      const data = await json(req, res, practiceOutcome, 60_000);
+      if (!data) return;
+      const owned = await finishPracticeRun(pool, actor, data);
+      return owned ? sendJson(res, 200, { success: true }) : sendError(res, 409, 'LEASE_CONFLICT', 'This practice lease is unavailable.');
     }
     case 'heartbeat':
     case 'result': {

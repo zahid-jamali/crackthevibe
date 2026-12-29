@@ -12,9 +12,9 @@
 1. Sign up or log in.
 2. Pick a challenge. Read the requirements and bug reports.
 3. Browse all files in the editor and fix the code.
-4. Optionally write a report: each issue, where, why, fix, and further suggestions.
-5. Submit. Hidden tests run on a worker.
-6. All tests pass: points. Good report: bonus points.
+4. Use Run to send an HTTP request to a temporary sandbox running the draft. Inspect the response and keep editing.
+5. Optionally write a report: each issue, where, why, fix, and further suggestions.
+6. Submit. Hidden tests run on a worker. All tests pass: points. Good report: bonus points.
 
 ## Project contents
 Every challenge is a debugging project with a title, public description, requirements, starter project, reference solution, hidden tests and a hidden issue report. Authors can submit the versioned ZIP or the supported JSON representation. Learners can download a starter-only ZIP from the workspace.

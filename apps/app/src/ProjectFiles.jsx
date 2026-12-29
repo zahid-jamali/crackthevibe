@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 function fileTree(files) {
   const root = new Map();
@@ -48,12 +48,25 @@ function Branch({ nodes, selected, changed, onOpen, depth = 0 }) {
 
 /** @param {{files: {path: string}[], selected: string, changed: Set<string>, onOpen: (path: string) => void}} props */
 export default function ProjectFiles({ files, selected, changed, onOpen }) {
-  const tree = useMemo(() => fileTree(files), [files]);
+  const [query, setQuery] = useState('');
+  const tree = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    if (!search) return fileTree(files);
+    const matches = files.filter(({ path }) => path.toLowerCase().includes(search));
+    return new Map(matches.map(({ path }) => [path, { name: path, path }]));
+  }, [files, query]);
   return (
     <section aria-labelledby="project-files-title">
-      <h2 className="px-2 pb-2 font-semibold" id="project-files-title">Project files</h2>
+      <h2 className="px-2 pb-2 text-sm font-semibold" id="project-files-title">Project files</h2>
+      <label className="block px-2 pb-2">
+        <span className="sr-only">Filter project files</span>
+        <input className="w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-sm focus-visible:outline-2"
+          type="search" placeholder="Filter files" value={query} onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} />
+      </label>
       <div className="max-h-96 overflow-y-auto px-1.5 py-1 font-mono text-sm">
-        <Branch nodes={tree} selected={selected} changed={changed} onOpen={onOpen} />
+        {tree.size ? <Branch nodes={tree} selected={selected} changed={changed} onOpen={onOpen} />
+          : <p className="px-2 py-1 font-sans text-neutral-700" role="status">No matching files.</p>}
       </div>
     </section>
   );

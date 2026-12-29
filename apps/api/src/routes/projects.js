@@ -14,8 +14,10 @@ const routes = [
   ['GET', /^\/api\/agent\/projects\/([^/]+)\/starter$/, 'starter', 'agent'],
   ['GET', /^\/api\/agent\/projects\/([^/]+)\/starter\.zip$/, 'starterZip', 'agent'],
   ['POST', /^\/api\/worker\/claim$/, 'claim', 'worker'],
+  ['POST', /^\/api\/worker\/practice-claim$/, 'practiceClaim', 'worker'],
   ['POST', /^\/api\/worker\/heartbeat$/, 'heartbeat', 'worker'],
   ['POST', /^\/api\/worker\/result$/, 'result', 'worker'],
+  ['POST', /^\/api\/worker\/practice-result$/, 'practiceResult', 'worker'],
   ['GET', /^\/api\/admin\/projects$/, 'queue', 'admin'],
   ['GET', /^\/api\/admin\/projects\/([^/]+)$/, 'review', 'admin'],
   ['POST', /^\/api\/admin\/projects\/([^/]+)\/decision$/, 'decision', 'admin'],
@@ -26,6 +28,8 @@ const routes = [
   ['GET', /^\/api\/projects\/([^/]+)\/workspace$/, 'workspace', 'user'],
   ['GET', /^\/api\/projects\/([^/]+)\/starter\.zip$/, 'starterZip', 'user'],
   ['POST', /^\/api\/submissions$/, 'submitSolution', 'user'],
+  ['POST', /^\/api\/practice-runs\/([^/]+)$/, 'createPractice', 'user'],
+  ['GET', /^\/api\/practice-runs\/([^/]+)$/, 'readPractice', 'user'],
   ['GET', /^\/api\/submissions\/([^/]+)$/, 'submissionResult', 'user'],
   ['GET', /^\/api\/leaderboard$/, 'leaderboard', 'public'],
 ];
@@ -75,6 +79,7 @@ export function createProjectRouter(config, pool, auth) {
       }
       actor = session.user.id;
       if (action === 'submitSolution' && await limit(pool, res, 'solution-user', actor, 600, 10, true)) return;
+      if (action === 'createPractice' && await limit(pool, res, 'practice-user', actor, 60, 6, true)) return;
       if (action === 'retryValidation' && await limit(pool, res, 'validation-retry-admin', actor, 600, 5, true)) return;
     }
     if (action === 'catalog' && req.headers.cookie) {

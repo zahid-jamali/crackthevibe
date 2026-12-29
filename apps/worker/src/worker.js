@@ -16,6 +16,7 @@ async function call(path, body) {
     signal: AbortSignal.timeout(10_000),
     redirect: 'error',
   });
+  if (path === 'practice-claim' && response.status === 404) return null;
   if (!response.ok) throw new Error(`Worker API request rejected (${response.status})`);
   return response.status === 204 ? null : response.json();
 }
@@ -26,9 +27,10 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => stop.abor
 
 while (!stop.signal.aborted) {
   try {
-    const job = await call('claim', {});
+    const job = await call('claim', {}) ?? await call('practice-claim', {});
     if (job) {
-      const heartbeat = setInterval(() => {
+      const practice = job.kind === 'practice';
+      const heartbeat = practice ? null : setInterval(() => {
         call('heartbeat', { jobId: job.id }).catch(() => console.error('Validation lease heartbeat failed'));
       }, 30_000);
       let outcome;
@@ -46,7 +48,11 @@ while (!stop.signal.aborted) {
       } finally {
         clearInterval(heartbeat);
       }
-      await call('result', { passed: outcome.passed, tests: outcome.tests, error: outcome.error, jobId: job.id });
+      if (practice) {
+        await call('practice-result', { response: outcome.response, error: outcome.error, jobId: job.id });
+      } else {
+        await call('result', { passed: outcome.passed, tests: outcome.tests, error: outcome.error, jobId: job.id });
+      }
     }
   } catch {
     console.error('Validation worker request failed; retrying');

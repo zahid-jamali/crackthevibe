@@ -327,8 +327,16 @@ server {
         client_max_body_size 1m;
         include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
     }
+    location ^~ /api/practice-runs/ {
+        client_max_body_size 1m;
+        include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
+    }
     location = /api/worker/result {
         client_max_body_size 32k;
+        include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
+    }
+    location = /api/worker/practice-result {
+        client_max_body_size 64k;
         include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
     }
     location ^~ /api/auth/ {

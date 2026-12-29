@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'rea
 import { requestJson } from './api.js';
 import { loadDraft, storeDraft } from './drafts.js';
 import ProjectFiles from './ProjectFiles.jsx';
+import PracticePanel from './PracticePanel.jsx';
 
 const CodeEditor = lazy(async () => {
   const [{ default: Editor }, { default: languageFor }] = await Promise.all([
@@ -38,7 +39,8 @@ class EditorBoundary extends Component {
 }
 
 const button = 'rounded border border-neutral-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
-const tabs = ['Task', 'Files', 'Code', 'Report'];
+const tabs = ['Task', 'Files', 'Code', 'Run', 'Report', 'Results'];
+const panelButton = 'rounded px-3 py-2 text-sm font-semibold hover:bg-neutral-100 focus-visible:outline-2 aria-pressed:bg-neutral-200';
 const labels = {
   queued: '◷ Queued', running: '◷ Running', passed: '✓ Passed', failed: '× Failed', error: '! Could not grade',
 };
@@ -67,13 +69,14 @@ export default function Workspace({ slug, onClose, onSolved }) {
   }, [slug, retry]);
 
   return (
-    <section className="portal-page max-w-7xl" aria-labelledby="workspace-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="mx-auto max-w-[100rem] px-3 pb-10 pt-4 sm:px-6 sm:pt-6" aria-labelledby="workspace-title">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className={button} onClick={onClose}>← Challenges</button>
-        {project && <a className={button} href={`/api/projects/${slug}/starter.zip`} download>Download starter ZIP</a>}
+        <h1 id="workspace-title" className="min-w-0 break-words text-xl font-semibold tracking-tight sm:text-2xl">
+          {project?.title ?? 'Challenge workspace'}
+        </h1>
+        {project && <a className={`${button} sm:ml-auto`} href={`/api/projects/${slug}/starter.zip`} download>Download starter ZIP</a>}
       </div>
-      <h1 id="workspace-title" className="portal-title mt-5 break-words">{project?.title ?? 'Challenge workspace'}</h1>
-      {project && <p className="mt-2 break-words text-neutral-700">{project.summary}</p>}
       {error ? (
         <div className="mt-4">
           <p role="alert">{error}</p>
@@ -91,6 +94,7 @@ function Editor({ project, onSolved }) {
   const [openFiles, setOpenFiles] = useState([project.entry]);
   const [editorRevision, setEditorRevision] = useState(0);
   const [tab, setTab] = useState('Task');
+  const [tool, setTool] = useState('Run');
   const [attempts, setAttempts] = useState(project.attempts);
   const initialActive = project.attempts.find(({ status }) => active(status));
   const [runningId, setRunningId] = useState(initialActive?.id ?? null);
@@ -136,8 +140,7 @@ function Editor({ project, onSolved }) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [project.slug, selectedId, runningId, onSolved, retry]);
 
-  async function submit(event) {
-    event.preventDefault();
+  async function submit() {
     if (busy) return;
     setPending(true);
     setError('');
@@ -148,6 +151,7 @@ function Editor({ project, onSolved }) {
       setResult(null);
       setSelectedId(entry.id);
       setRunningId(entry.id);
+      selectTool('Results');
     } catch (failure) {
       setError(failure.message);
       if (failure.status === 409) {
@@ -157,6 +161,7 @@ function Editor({ project, onSolved }) {
           if (currentRun) {
             setSelectedId(currentRun.id);
             setRunningId(currentRun.id);
+            selectTool('Results');
           }
         }).catch((refreshError) => setError(refreshError.message));
       }
@@ -191,26 +196,43 @@ function Editor({ project, onSolved }) {
     setOpenFiles(next);
   }
 
+  function selectTool(name) {
+    if (['Run', 'Report', 'Results'].includes(name)) setTool(name);
+    setTab(name);
+  }
+
   return (
     <>
-      <div className="my-4 flex flex-wrap gap-2 lg:hidden" aria-label="Workspace sections">
+      <nav className="mt-3 flex flex-wrap gap-1 lg:hidden" aria-label="Workspace sections">
         {tabs.map((name) => (
-          <button className={`${button} aria-pressed:bg-neutral-950 aria-pressed:text-white`} key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>
+          <button className={panelButton} key={name} type="button" aria-pressed={tab === name}
+            onClick={() => selectTool(name)}>{name}</button>
         ))}
-      </div>
-      <form className="mt-5 lg:grid lg:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)] lg:items-start lg:gap-5" onSubmit={submit}>
-        <div className={`portal-panel ${tab === 'Task' || tab === 'Files' ? 'mb-4 lg:mb-0' : 'hidden lg:block'}`}>
-          <section className={tab === 'Task' ? '' : 'hidden lg:block'}>
-            <h2 className="font-semibold">Task · {project.points} points</h2>
-            <p className="mt-2 whitespace-pre-wrap break-words text-neutral-700">{project.requirements}</p>
+      </nav>
+      <div className="mt-3 rounded-xl border border-neutral-300 bg-white lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="col-span-full border-b border-neutral-300 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button className={button} type="button" onClick={submit} disabled={busy}>
+              {busy ? 'Grading in progress…' : 'Submit solution'}
+            </button>
+            <button className={button} type="button" onClick={reset}>Discard draft</button>
+            <p className="text-sm text-neutral-700 sm:ml-auto" role="status">{draftSaved ? 'Draft saved on this device.' : 'Draft could not save on this device. Keep this tab open to keep your edits.'}</p>
+          </div>
+          {error && <p className="mt-2 text-sm" role="alert">{error}</p>}
+        </div>
+        <aside className={`min-w-0 bg-neutral-50 lg:border-r lg:border-neutral-300 ${tab === 'Task' || tab === 'Files' ? '' : 'hidden lg:block'}`}>
+          <section className={`${tab === 'Task' ? '' : 'hidden lg:block'} border-b border-neutral-200 p-3`}>
+            <h2 className="text-sm font-semibold">Task · {project.points} points</h2>
+            <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 text-neutral-700"
+              tabIndex={0} aria-label="Challenge requirements">{project.requirements}</div>
           </section>
-          <section className={tab === 'Files' ? 'lg:mt-5' : 'hidden lg:mt-5 lg:block'}>
+          <section className={`${tab === 'Files' ? '' : 'hidden lg:block'} p-2.5`}>
             <ProjectFiles files={project.files} selected={path} changed={changed} onOpen={openFile} />
           </section>
-        </div>
-        <div className="portal-panel">
+        </aside>
+        <div className="min-w-0">
           <section className={tab === 'Code' ? '' : 'hidden lg:block'} aria-label="Code editor">
-            <div className="overflow-hidden rounded-lg border border-neutral-300">
+            <div className="overflow-hidden border-b border-neutral-300">
               <ul className="flex overflow-x-auto border-b border-neutral-300 bg-neutral-100" aria-label="Open files">
                 {openFiles.map((file) => (
                   <li className={`flex shrink-0 items-center border-r border-neutral-300 ${file === path ? 'bg-white' : ''}`} key={file}>
@@ -230,59 +252,58 @@ function Editor({ project, onSolved }) {
               <EditorBoundary key={editorRevision} path={path} content={current?.content ?? ''} onChange={updateFile} />
             </div>
           </section>
-          <div className={tab === 'Report' ? 'block lg:mt-4' : 'hidden lg:mt-4 lg:block'}>
+          <nav className="hidden border-b border-neutral-200 px-2 py-1 lg:flex lg:gap-1" aria-label="Workspace tools">
+            {['Run', 'Results', 'Report'].map((name) => (
+              <button className={panelButton} key={name} type="button" aria-pressed={tool === name}
+                onClick={() => selectTool(name)}>{name}</button>
+            ))}
+          </nav>
+          <div className={`p-3 ${tab === 'Run' ? '' : tool === 'Run' ? 'hidden lg:block' : 'hidden'}`}>
+            <PracticePanel slug={project.slug} files={draft.files} />
+          </div>
+          <div className={`p-3 ${tab === 'Report' ? '' : tool === 'Report' ? 'hidden lg:block' : 'hidden'}`}>
             <label className="font-semibold" htmlFor="solution-report">Report (optional)</label>
             <p className="mt-1 text-sm text-neutral-700" id="solution-report-hint">Describe the bugs, how you fixed them, and any further improvements.</p>
             <textarea className="mt-2 block w-full rounded border border-neutral-400 p-3" rows={4} maxLength={20_000}
               id="solution-report" aria-describedby="solution-report-hint"
               value={draft.report} onChange={(event) => setDraft((previous) => ({ ...previous, report: event.target.value }))} />
           </div>
-          <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-4 rounded-b-xl border-t border-neutral-200 bg-white px-4 py-3 sm:-mx-5 sm:-mb-5 sm:px-5">
-            {error && <p className="mb-2" role="alert">{error}</p>}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <button className="portal-primary" type="submit" disabled={busy}>
-                {busy ? 'Submission in progress…' : 'Submit solution'}
-              </button>
-              <button className={button} type="button" onClick={reset}>Discard draft</button>
-              <p className="text-sm text-neutral-700 sm:ml-auto" role="status">{draftSaved ? 'Draft saved on this device.' : 'Draft could not save on this device. Keep this tab open to keep your edits.'}</p>
-            </div>
-          </div>
+          <section className={`p-3 ${tab === 'Results' ? '' : tool === 'Results' ? 'hidden lg:block' : 'hidden'}`} aria-label="Submission results">
+            <h2 className="font-semibold">Submission results</h2>
+            {!attempts.length && <p className="mt-2">Your results will appear after you submit.</p>}
+            {attempts.length > 0 && (
+              <label className="mt-2 block">Attempt
+                <select className="ml-2 max-w-full rounded border border-neutral-400 p-2" value={selectedId ?? ''}
+                  onChange={(event) => { setResult(null); setResultError(''); setSelectedId(event.target.value); }}>
+                  {attempts.map((attempt, index) => <option key={attempt.id} value={attempt.id}>
+                    {attempt.createdAt ? new Date(attempt.createdAt).toLocaleString() : 'Latest'} · {labels[attempt.status]}{index === 0 ? ' (latest)' : ''}
+                  </option>)}
+                </select>
+              </label>
+            )}
+            {resultError && (
+              <div className="mt-3"><p role="alert">{resultError}</p>
+                <button className={button} type="button" onClick={() => setRetry((count) => count + 1)}>Retry status</button>
+              </div>
+            )}
+            {selectedId && !result && !resultError && <p className="mt-3" role="status">Loading result…</p>}
+            {result?.id === selectedId && result && (
+              <div className="mt-3 rounded border border-neutral-300 p-4">
+                <p className="font-semibold" role="status">{labels[result.status]}</p>
+                {active(result.status) && <p className="mt-2">Waiting for sandbox results.</p>}
+                {result.status === 'error' && <p className="mt-2">The run could not finish. You can submit again.</p>}
+                {!active(result.status) && <p className="mt-2 text-lg font-semibold">{result.points} total points</p>}
+                {result.checks.length > 0 && <ol className="mt-2 list-inside list-decimal">
+                  {result.checks.map((passed, index) => <li key={index}>{passed ? '✓ Passed' : '× Failed'}</li>)}
+                </ol>}
+                {result.reportStatus === 'graded' ? (
+                  <p className="mt-2" role="status">{result.codePoints} code points · Report score {result.reportScore}/100 · +{result.reportBonus} bonus points</p>
+                ) : result.reportSaved && <p className="mt-2" role="status">{reportLabels[result.reportStatus]}</p>}
+              </div>
+            )}
+          </section>
         </div>
-      </form>
-      <section className="portal-panel mt-5" aria-label="Submission results">
-        <h2 className="font-semibold">Submission results</h2>
-        {!attempts.length && <p className="mt-2">Your results will appear after you submit.</p>}
-        {attempts.length > 0 && (
-          <label className="mt-2 block">Attempt
-            <select className="ml-2 max-w-full rounded border border-neutral-400 p-2" value={selectedId ?? ''}
-              onChange={(event) => { setResult(null); setResultError(''); setSelectedId(event.target.value); }}>
-              {attempts.map((attempt, index) => <option key={attempt.id} value={attempt.id}>
-                {attempt.createdAt ? new Date(attempt.createdAt).toLocaleString() : 'Latest'} · {labels[attempt.status]}{index === 0 ? ' (latest)' : ''}
-              </option>)}
-            </select>
-          </label>
-        )}
-        {resultError && (
-          <div className="mt-3"><p role="alert">{resultError}</p>
-            <button className={button} type="button" onClick={() => setRetry((count) => count + 1)}>Retry status</button>
-          </div>
-        )}
-        {selectedId && !result && !resultError && <p className="mt-3" role="status">Loading result…</p>}
-        {result?.id === selectedId && result && (
-          <div className="mt-3 rounded border border-neutral-300 p-4">
-            <p className="font-semibold" role="status">{labels[result.status]}</p>
-            {active(result.status) && <p className="mt-2">Waiting for sandbox results.</p>}
-            {result.status === 'error' && <p className="mt-2">The run could not finish. You can submit again.</p>}
-            {!active(result.status) && <p className="mt-2 text-lg font-semibold">{result.points} total points</p>}
-            {result.checks.length > 0 && <ol className="mt-2 list-inside list-decimal">
-              {result.checks.map((passed, index) => <li key={index}>{passed ? '✓ Passed' : '× Failed'}</li>)}
-            </ol>}
-            {result.reportStatus === 'graded' ? (
-              <p className="mt-2" role="status">{result.codePoints} code points · Report score {result.reportScore}/100 · +{result.reportBonus} bonus points</p>
-            ) : result.reportSaved && <p className="mt-2" role="status">{reportLabels[result.reportStatus]}</p>}
-          </div>
-        )}
-      </section>
+      </div>
     </>
   );
 }

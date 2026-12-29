@@ -20,8 +20,8 @@ export async function openWorkspace(pool, owner, slug) {
   return { ...project, draftOwner: owner, attempts };
 }
 
-/** @param {import('pg').Pool} pool @param {string} owner @param {{ slug: string, files: Array<{ path: string, content: string }>, report?: string }} input */
-export async function submitSolution(pool, owner, { slug, files, report }) {
+/** @param {import('pg').Pool} pool @param {string} slug @param {{path: string}[]} files */
+export async function projectForDraft(pool, slug, files) {
   const { rows: [project] } = await pool.query(`
     SELECT id, ARRAY(SELECT file->>'path' FROM jsonb_array_elements(content->'files') AS file) AS paths
     FROM projects WHERE slug = $1 AND status = 'published'
@@ -32,7 +32,13 @@ export async function submitSolution(pool, owner, { slug, files, report }) {
   if (files.length !== originals.size || submitted.size !== originals.size || files.some(({ path }) => !originals.has(path))) {
     return { status: 'invalid_files' };
   }
+  return project;
+}
 
+/** @param {import('pg').Pool} pool @param {string} owner @param {{ slug: string, files: Array<{ path: string, content: string }>, report?: string }} input */
+export async function submitSolution(pool, owner, { slug, files, report }) {
+  const project = await projectForDraft(pool, slug, files);
+  if (!project.id) return project;
   const id = randomUUID();
   const { rowCount } = await pool.query(`
     WITH accepted AS (
