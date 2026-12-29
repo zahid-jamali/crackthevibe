@@ -7,7 +7,7 @@ Production uses Ubuntu 24.04 on both hosts. Follow the [primary server runbook](
 - Next.js and the Node.js API listen on `127.0.0.1` only. Set `NODE_ENV=production` for the API and use an HTTPS `APP_URL`.
 - Route the public website hostname to Next.js. Serve `apps/app/dist` on the app hostname and proxy `/api/` to the Node.js API on that same hostname.
 - On the app hostname nginx must overwrite `X-Real-IP` with `$remote_addr` and must be the only upstream caller. Use `client_max_body_size 4k` for auth paths. Increase it separately for future upload routes.
-- Allow up to `1m` for `POST /api/agent/projects` and `POST /api/submissions`, and `32k` for worker results. Configure a separate Linux worker as described in [worker.md](worker.md).
+- Allow up to `1m` for agent project creation and revision and for learner submissions. Allow up to `32k` for worker results. Configure a separate Linux worker as described in [worker.md](worker.md).
 - Add HSTS, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin` on both hosts. The static React app uses the CSP in the nginx runbook. The Next.js website generates its own nonce policy, so nginx forwards that header and does not cache the HTML.
 - Set `WEBSITE_URL` and `APP_URL` for the website build, and `DATABASE_URL`, `APP_URL`, and `AUTH_SECRET` for the API. Start the grader with `npm run start:grader` and supply `DATABASE_URL`, `GRADER_LLM_BASE_URL`, `GRADER_LLM_API_KEY`, and `GRADER_LLM_MODEL`.
 - Deploy in order with `npm ci`, `npm run db:migrate`, `npm run build`, and `pm2 reload`.

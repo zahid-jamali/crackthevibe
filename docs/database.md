@@ -12,6 +12,8 @@ The submissions migration adds learner attempts and extends the queue to grade t
 
 The report grading migration reserves one eligible report per account and project, including a backfill for existing passing reports. Code grading enqueues the report in the same transaction. The independent grader claims expiring leases, stores a validated integer score, and lets PostgreSQL derive the bonus from the base points. The leaderboard adds that bonus before choosing the highest score per project.
 
+The project revisions migration adds a revision number. Replacing an eligible bundle increments that number and resets both validation jobs with fresh IDs in one statement. An admin decision checks the reviewed revision before writing its audit row.
+
 | Table | Key fields |
 |---|---|
 | users, sessions, ... | managed by the auth library, plus `role`, `banned` |

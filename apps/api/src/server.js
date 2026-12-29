@@ -33,7 +33,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const pool = createPool(config.DATABASE_URL);
   pool.on('error', () => console.error('An idle PostgreSQL connection failed'));
   try {
-    await pool.query('SELECT 1 FROM report_grades LIMIT 0');
+    await pool.query('SELECT p.revision FROM projects p CROSS JOIN report_grades LIMIT 0');
   } catch {
     await pool.end();
     throw new Error('PostgreSQL is unavailable or migrations have not been applied');

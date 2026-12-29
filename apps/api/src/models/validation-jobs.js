@@ -9,10 +9,13 @@ export async function claimJob(pool, workerId) {
     FROM exhausted e WHERE s.id = e.submission_id AND s.status = 'queued'
   `);
   await pool.query(`
-    UPDATE projects SET status = 'invalid' WHERE status = 'validating' AND EXISTS (
-      SELECT 1 FROM jobs WHERE project_id = projects.id AND submission_id IS NULL AND status = 'running'
-        AND attempts = 3 AND lease_until <= now()
+    WITH exhausted AS (
+      SELECT p.id, p.revision FROM projects p JOIN jobs j ON j.project_id = p.id
+      WHERE p.status = 'validating' AND j.submission_id IS NULL AND j.status = 'running'
+        AND j.attempts = 3 AND j.lease_until <= now()
     )
+    UPDATE projects p SET status = 'invalid' FROM exhausted e
+    WHERE p.id = e.id AND p.status = 'validating' AND p.revision = e.revision
   `);
   const { rows: [job] } = await pool.query(`
     WITH candidate AS (

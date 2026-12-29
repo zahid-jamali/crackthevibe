@@ -8,7 +8,7 @@ const recent = `
 /** @param {import('pg').Pool} pool @param {string} owner @param {string} slug */
 export async function openWorkspace(pool, owner, slug) {
   const { rows: [project] } = await pool.query(`
-    SELECT id, slug, title, points, content->>'requirements' AS requirements, content->>'entry' AS entry,
+    SELECT id, slug, title, summary, points, content->>'requirements' AS requirements, content->>'entry' AS entry,
       content->'files' AS files FROM projects WHERE slug = $1 AND status = 'published'
   `, [slug]);
   if (!project) return null;

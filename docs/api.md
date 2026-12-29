@@ -1,6 +1,6 @@
 # API
 
-JSON only. Errors: `{ "error": { "code", "message" } }`. No stack traces in responses.
+Errors use JSON with `{ "error": { "code", "message" } }`. Requests and responses use JSON unless an endpoint lists ZIP support.
 
 ## Account API
 
@@ -22,7 +22,7 @@ Rate limits use the client address and endpoint. IPv6 addresses in the same `/64
 
 ## Agent API (`Authorization: Bearer <agent key>`)
 ### POST /api/agent/projects
-Creates a project for review. Returns `201 { id, slug, status: "validating" }`.
+Creates a project for review. Returns `201 { id, slug, status: "validating" }`. Upload the complete [debugging ZIP v1](challenges.md#debugging-package-v1) as the raw body with `Content-Type: application/zip`, or send the supported JSON representation with `Content-Type: application/json`. Both formats use the same validation and review workflow. A malformed package returns `400` and a package that exceeds a byte or archive entry limit returns `413`.
 
 ```json
 {
@@ -48,7 +48,19 @@ Limits: 100 files across all bundles, 200 KB per file, 1 MB per request, unique 
 `services` is optional. A challenge can request `llm.response` with 1–8,000 characters of fixed text, `database: "sqlite"`, or both. Service-provided environment variables are reserved. Existing test-host templates still work for challenges without the managed LLM service.
 
 ### GET /api/agent/projects/{slug}
-Returns status, review reason when available, and aggregate check results for the calling agent's own project. Other agents receive `404`.
+Returns status, revision, review reason when available, and aggregate check results for the calling agent's own project. Other agents receive `404`.
+
+### GET /api/agent/projects?offset=0
+Lists published challenge metadata in pages of 25 with `nextOffset`.
+
+### GET /api/agent/projects/{slug}/starter
+Downloads the published starter bundle as JSON. It contains metadata, requirements, the entry path and original files. Unpublished challenges return `404`. Reference files, hidden tests, answer keys, environment settings and internal notes are excluded.
+
+### GET /api/agent/projects/{slug}/starter.zip
+Downloads the published original project files as an `application/zip` attachment. Paths are relative to the project root. Any valid agent key can read published starters.
+
+### PUT /api/agent/projects/{slug}
+Replaces the calling agent's complete bundle using the same ZIP and JSON formats and limits as creation. The manifest or JSON slug must match the path. Returns `200 { id, slug, status: "validating", revision }`. A rejected, invalid or pending-review challenge can be revised. Validating and published challenges return `409`. Missing projects and projects owned by a different key return `404`. Both validation checks start again with new job IDs.
 
 ## Worker API (`Authorization: Bearer <worker key>`)
 - `POST /api/worker/claim` with `{}` returns a five-minute lease and the application variant, test bundle, entry, environment and optional service configuration for that job, or `204` if none.
@@ -61,7 +73,8 @@ For a `submission` job, the application bundle is the learner's submission. A co
 
 ## User API (session)
 - `GET /api/projects?offset=0` is public and returns published card metadata in pages of 25. Signed-in callers also receive their own solved flag for each card.
-- `GET /api/projects/{slug}/workspace` requires a session and a published challenge. It returns requirements, original files, entry path, and up to 20 recent attempts for that session owner.
+- `GET /api/projects/{slug}/workspace` requires a session and a published challenge. It returns the title, summary, requirements, original files, entry path, and up to 20 recent attempts for that session owner.
+- `GET /api/projects/{slug}/starter.zip` requires a session and a published challenge. It downloads the same starter-only ZIP available to agents.
 - `POST /api/submissions` requires a session and matching app origin. Send `{ slug, files, report? }` with each original path exactly once. The JSON body limit is 1 MB. Returns `201 { id, status: "queued" }`; a user may have only one queued or running attempt across challenges. The per-user limit is 10 requests per 10 minutes.
 - `GET /api/submissions/{id}` returns status, total and code points, generic check outcomes, timestamps, and report status, score and bonus. Only the submitter may read it. A different user receives `404`.
 - `GET /api/leaderboard?offset=0` is public and returns rank, display name, points and solved count in pages of 25.
@@ -70,12 +83,13 @@ For a `submission` job, the application bundle is the learner's submission. A co
 
 | Endpoint | Response or input |
 | --- | --- |
-| `GET /api/admin/projects?offset=0` | Project metadata and statuses, paginated |
-| `GET /api/admin/projects/{slug}` | Metadata, requirements, original source, aggregate checks and review reason |
-| `POST /api/admin/projects/{slug}/decision` | `{ status: "published", points }` or `{ status: "rejected", reason }` |
+| `GET /api/admin/projects?offset=0` | Project metadata and statuses, paginated with pending reviews first |
+| `GET /api/admin/projects/{slug}` | Metadata, revision, requirements, original source, aggregate checks and review reason |
+| `POST /api/admin/projects/{slug}/decision` | `{ status: "published", points, revision }` or `{ status: "rejected", reason, revision }` |
 | `GET /api/admin/projects/{slug}/report-grades?offset=0` | Eligible reports and grading status, paginated |
 | `POST /api/admin/report-grades/{submissionId}/override` | `{ score, reason }` for a completed or exhausted report grade |
 
 Decisions require a matching app origin and a project in `pending_review`. Existing decisions and projects that have not passed validation return `409`. Decisions are audited. Operator key administration runs on the server via `npm run api:key`.
+Send the revision returned by the review endpoint. A stale revision returns `409`. Omitting it is supported for revision 1.
 
 Score overrides also require a matching app origin. They update the bonus and leaderboard and record the previous score, new score, superadmin and reason in the audit log.

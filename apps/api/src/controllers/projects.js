@@ -1,69 +1,17 @@
 import { z } from 'zod';
-import { isChallengeEnvName, isProjectPath, mockLlmVariables } from '@crackthevibe/challenge-contract';
-import { agentProject, decideProject, listProjects, reviewProject, submitProject } from '../models/projects.js';
+import { readChallengeArchive, writeStarterArchive } from '../challenges/archive.js';
+import { files, maxPackageBytes, points, project, slug, validText } from '../challenges/schema.js';
+import { agentProject, decideProject, listProjects, publishedStarter, reviewProject, reviseProject, submitProject } from '../models/projects.js';
 import { claimJob, extendJob, finishJob } from '../models/validation-jobs.js';
 import { leaderboard, openWorkspace, readSubmission, submitSolution } from '../models/submissions.js';
 import { listReportGrades, overrideReportGrade } from '../models/report-grades.js';
-import { readInput, sendError, sendJson } from './auth.js';
+import { contentType, readBody, readInput, sendError, sendJson } from './auth.js';
 
-export const slug = z.string().min(1).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const pageOffset = z.string().regex(/^(?:0|[1-9]\d{0,5})$/).transform(Number).pipe(z.number().max(100_000));
-const points = z.number().int().min(1).max(10000);
-const path = z.string().refine(isProjectPath);
-function validText(value) {
-  if (typeof value === 'string') return value.isWellFormed() && !value.includes('\0');
-  if (!value || typeof value !== 'object') return true;
-  return Object.entries(value).every(([key, item]) => validText(key) && validText(item));
-}
-const files = z.array(z.strictObject({
-  path,
-  content: z.string().refine((value) => Buffer.byteLength(value) <= 200_000 && !value.includes('\0')),
-})).min(1).max(100);
-const issue = z.strictObject({
-  id: slug, title: z.string().trim().min(1).max(160),
-  severity: z.enum(['high', 'medium', 'low']),
-  description: z.string().min(1).max(4000), fix: z.string().min(1).max(4000),
-});
-
-const project = z.strictObject({
-  slug,
-  title: z.string().trim().min(1).max(120),
-  summary: z.string().trim().min(1).max(400),
-  difficulty: z.enum(['easy', 'medium', 'hard']),
-  points,
-  runtime: z.literal('nodejs'),
-  requirements: z.string().trim().min(1).max(20_000),
-  entry: path,
-  files,
-  solution: files,
-  tests: files,
-  issues: z.array(issue).min(1).max(50),
-  env: z.record(z.string().refine(isChallengeEnvName), z.string().max(2048)).refine((env) =>
-    Object.keys(env).length <= 32 && Object.values(env).every((value) => !value.includes('\0'))),
-  services: z.strictObject({
-    llm: z.strictObject({ response: z.string().min(1).max(8000) }).optional(),
-    database: z.literal('sqlite').optional(),
-  }).optional(),
-  comments: z.string().max(10_000),
-}).refine((data) => {
-  if (!validText(data) || data.files.length + data.solution.length + data.tests.length > 100) return false;
-  if (data.services?.llm && mockLlmVariables.some((name) => Object.hasOwn(data.env, name))) return false;
-  for (const bundle of [data.files, data.solution, data.tests]) {
-    const paths = new Set(bundle.map((file) => file.path.toLowerCase()));
-    if (paths.size !== bundle.length || [...paths].some((name) => {
-      const parts = name.split('/');
-      return parts.some((_, index) => index > 0 && paths.has(parts.slice(0, index).join('/')));
-    })) return false;
-  }
-  return /\.(?:js|mjs|cjs)$/.test(data.entry)
-    && [data.files, data.solution].every((bundle) => bundle.some((file) => file.path === data.entry))
-    && data.tests.some((file) => /\.test\.(?:js|mjs|cjs)$/.test(file.path))
-    && new Set(data.issues.map(({ id }) => id)).size === data.issues.length;
-});
 
 const decision = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.literal('published'), points }),
-  z.strictObject({ status: z.literal('rejected'), reason: z.string().trim().min(1).max(1000).refine(validText) }),
+  z.strictObject({ status: z.literal('published'), points, revision: z.int32().positive().optional() }),
+  z.strictObject({ status: z.literal('rejected'), reason: z.string().trim().min(1).max(1000).refine(validText), revision: z.int32().positive().optional() }),
 ]);
 const heartbeat = z.strictObject({ jobId: z.uuid() });
 const result = heartbeat.extend({
@@ -86,11 +34,28 @@ async function json(req, res, schema, limit) {
   return null;
 }
 
+async function projectInput(req, res) {
+  if (contentType(req) !== 'application/zip') return json(req, res, project, maxPackageBytes);
+  const upload = await readBody(req, 'application/zip', maxPackageBytes);
+  if (upload.status) {
+    sendError(res, upload.status, 'PACKAGE_TOO_LARGE', 'Send a ZIP archive of at most 1 MB.');
+    return null;
+  }
+  const result = await readChallengeArchive(upload.bytes);
+  if (result.data) return result.data;
+  if (result.status === 413) {
+    sendError(res, 413, 'PACKAGE_TOO_LARGE', 'Reduce the package size or number of files.');
+  } else {
+    sendError(res, 400, 'INVALID_PACKAGE', 'Send a valid v1 debugging ZIP with a manifest, requirements, starter, reference, tests and hidden report.');
+  }
+  return null;
+}
+
 /** @param {string} action @param {object} context Authorized project route context. */
 export async function handleProjects(action, { req, res, pool, actor, value, offset }) {
   switch (action) {
     case 'submit': {
-      const data = await json(req, res, project, 1_000_000);
+      const data = await projectInput(req, res);
       if (!data) return;
       const row = await submitProject(pool, actor, data);
       return row ? sendJson(res, 201, row) : sendError(res, 409, 'SLUG_TAKEN', 'This project slug is already in use.');
@@ -100,6 +65,31 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
       const row = action === 'status' ? await agentProject(pool, actor, value) : await reviewProject(pool, value);
       return row ? sendJson(res, 200, row) : sendError(res, 404, 'NOT_FOUND', 'Project not found.');
     }
+    case 'revise': {
+      const data = await projectInput(req, res);
+      if (!data) return;
+      if (data.slug !== value) return sendError(res, 400, 'INVALID_INPUT', 'The payload slug must match the project path.');
+      const row = await reviseProject(pool, actor, data);
+      if (!row) return sendError(res, 404, 'NOT_FOUND', 'Project not found.');
+      if (row.status !== 'validating') return sendError(res, 409, 'STATE_CONFLICT', 'Only projects awaiting review or that failed validation or review can be revised.');
+      return sendJson(res, 200, row);
+    }
+    case 'starter': {
+      const row = await publishedStarter(pool, value);
+      return row ? sendJson(res, 200, row) : sendError(res, 404, 'NOT_FOUND', 'Published challenge not found.');
+    }
+    case 'starterZip': {
+      const row = await publishedStarter(pool, value);
+      if (!row) return sendError(res, 404, 'NOT_FOUND', 'Published challenge not found.');
+      const archive = await writeStarterArchive(row.files);
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Length': archive.byteLength,
+        'Content-Disposition': `attachment; filename="${value}-starter.zip"`,
+      });
+      return res.end(archive);
+    }
+    case 'agentCatalog':
     case 'catalog':
     case 'queue':
       return sendJson(res, 200, await listProjects(pool, action === 'queue', value, action === 'catalog' ? actor : null));

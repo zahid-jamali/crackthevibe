@@ -31,12 +31,17 @@ export function sendError(res, status, code, message) {
   sendJson(res, status, { error: { code, message } });
 }
 
-/** @param {import('node:http').IncomingMessage} req @param {z.ZodType} schema @param {number} [limit] */
-export async function readInput(req, schema, limit = maxBodyBytes) {
-  const type = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
-  if (type !== 'application/json' || Number(req.headers['content-length']) > limit) {
+/** @param {import('node:http').IncomingMessage} req */
+export function contentType(req) {
+  return req.headers['content-type']?.split(';')[0].trim().toLowerCase();
+}
+
+/** @param {import('node:http').IncomingMessage} req @param {string} type @param {number} limit */
+export async function readBody(req, type, limit) {
+  const matches = contentType(req) === type;
+  if (!matches || Number(req.headers['content-length']) > limit) {
     req.resume();
-    return { status: type !== 'application/json' ? 415 : 413 };
+    return { status: matches ? 413 : 415 };
   }
 
   const chunks = [];
@@ -50,8 +55,15 @@ export async function readInput(req, schema, limit = maxBodyBytes) {
     chunks.push(chunk);
   }
 
+  return { bytes: Buffer.concat(chunks, size) };
+}
+
+/** @param {import('node:http').IncomingMessage} req @param {z.ZodType} schema @param {number} [limit] */
+export async function readInput(req, schema, limit = maxBodyBytes) {
+  const input = await readBody(req, 'application/json', limit);
+  if (input.status) return input;
   try {
-    const parsed = schema.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    const parsed = schema.safeParse(JSON.parse(input.bytes.toString('utf8')));
     return parsed.success ? { body: JSON.stringify(parsed.data) } : { status: 400 };
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;

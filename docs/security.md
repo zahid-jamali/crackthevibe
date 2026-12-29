@@ -17,9 +17,10 @@ The server-side provisioning command creates a new account pending TOTP enrollme
 ## Web
 - Zod on every input, with size limits. Check Origin on state-changing requests.
 - Security headers: CSP, HSTS, nosniff, frame-ancestors none, Referrer-Policy.
-- The production public website supplies a fresh script nonce on each HTML response. Nginx supplies the static app's policy and the HTTPS headers. Keep the public website's HTML out of shared caches so nonces are fresh.
+- The production public website supplies a fresh script nonce on each HTML response. Nginx supplies the app's policy and substitutes a fresh style nonce into its HTML for the editor. Keep HTML from both sites out of shared caches.
 - Render user text as text. Never `dangerouslySetInnerHTML` with user or LLM content.
 - File paths: relative only; reject `..`, absolute paths, backslashes and dot files.
+- Challenge archives are authenticated and size-limited before parsing. The API reads validated UTF-8 entries in memory and sends only the normalized project to storage. Starter ZIPs are generated separately from the published starter field.
 - The local Vite file server is scoped to the React workspace. Agent bundles and the API workspace stay outside its allowlist.
 
 ## Rate limits (starting values, store in Postgres)

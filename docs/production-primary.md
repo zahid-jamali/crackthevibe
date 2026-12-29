@@ -277,6 +277,10 @@ proxy_read_timeout 30s;
 NGINX
 sudo tee /etc/nginx/conf.d/crackthevibe-limits.conf >/dev/null <<'NGINX'
 limit_req_zone $binary_remote_addr zone=ctv_auth:10m rate=30r/m;
+map $uri $ctv_app_cache_control {
+    default "";
+    /index.html "no-store";
+}
 NGINX
 sudo tee /etc/nginx/sites-available/crackthevibe-https >/dev/null <<'NGINX'
 server {
@@ -302,9 +306,20 @@ server {
     include /etc/nginx/snippets/crackthevibe-tls.conf;
     include /etc/nginx/snippets/crackthevibe-app-access.conf;
     add_header X-Robots-Tag "noindex" always;
-    add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" always;
+    add_header Cache-Control $ctv_app_cache_control always;
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'nonce-$request_id'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" always;
+
+    location = /index.html {
+        etag off;
+        if_modified_since off;
+        sub_filter '__CTV_STYLE_NONCE__' '$request_id';
+    }
 
     location = /api/agent/projects {
+        client_max_body_size 1m;
+        include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
+    }
+    location ^~ /api/agent/projects/ {
         client_max_body_size 1m;
         include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
     }
@@ -344,7 +359,7 @@ sudo chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/reload-crackthevibe-nginx
 sudo /snap/bin/certbot renew --dry-run
 ```
 
-The public site supplies its own nonce-based CSP. Keep HTML out of shared caches. The API trusts the `X-Real-IP` overwritten by this nginx configuration, so keep the Node API bound to loopback. These proxy includes assume nginx receives clients directly. Review trusted proxy settings separately if inserting a CDN or load balancer. [nginx proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+The public site supplies its own nonce-based CSP. The app host uses a per-request style nonce for the editor and marks the HTML response `no-store`. Check that `nginx -V` includes `--with-http_sub_module` before reloading. The API trusts the `X-Real-IP` overwritten by this nginx configuration, so keep the Node API bound to loopback. These proxy includes assume nginx receives clients directly. Review trusted proxy settings separately if inserting a CDN or load balancer. [nginx proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) [nginx substitution filter](https://nginx.org/en/docs/http/ngx_http_sub_module.html)
 
 ## 7. Verify and roll back
 

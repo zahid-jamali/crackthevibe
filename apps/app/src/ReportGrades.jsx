@@ -28,8 +28,8 @@ export default function ReportGrades({ slug, onChanged }) {
   }
 
   return (
-    <section className="mt-6 border-t border-neutral-300 pt-4" aria-label="Report grades">
-      <h4 className="font-semibold">Report grades</h4>
+    <section className="portal-panel mt-4" aria-label="Report grades">
+      <h2 className="text-lg font-semibold">Report grades</h2>
       {error ? (
         <><p role="alert" className="mt-2">{error}</p><button className={button} type="button" onClick={() => load(offset)}>Retry</button></>
       ) : !page ? <p className="mt-2" role="status">Loading reports…</p>
@@ -76,7 +76,7 @@ function ReportGrade({ report, onChanged }) {
   return (
     <li className="py-3">
       <details>
-        <summary className="cursor-pointer break-all">
+        <summary className="cursor-pointer break-words py-1 font-medium">
           {grade.status === 'graded' ? `Score ${grade.score}/100 · +${grade.bonusPoints} bonus points` : `Report grading ${grade.status}`}
         </summary>
         <p className="mt-2 whitespace-pre-wrap break-words">{grade.report}</p>
@@ -84,7 +84,7 @@ function ReportGrade({ report, onChanged }) {
           <form className="mt-3 grid max-w-md gap-2" onSubmit={override}>
             <label>Override score<input className={field} name="score" type="number" min="0" max="100" defaultValue={grade.score ?? ''} required /></label>
             <label>Reason<textarea className={field} name="reason" maxLength={1000} required /></label>
-            <button className={button} type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save override'}</button>
+            <button className="portal-primary justify-self-start" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save override'}</button>
             {error && <p role="alert">{error}</p>}
             {message && <p role="status">{message}</p>}
           </form>

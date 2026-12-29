@@ -18,7 +18,7 @@
     "auth:create-superadmin": "npm run auth:create-superadmin --workspace @crackthevibe/api",
     "api:key": "npm run api:key --workspace @crackthevibe/api --",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --env-file-if-exists=.env.local --test",
+    "test": "node --env-file-if-exists=.env.local --test \"apps/**/test/*.test.js\"",
     "build": "npm run build:website && npm run build:app",
     "build:website": "npm run build --workspace @crackthevibe/website",
     "build:app": "npm run build --workspace @crackthevibe/app"

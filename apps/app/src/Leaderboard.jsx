@@ -27,25 +27,28 @@ export default function Leaderboard() {
   }
 
   return (
-    <section className="mx-auto mb-16 max-w-4xl px-6" aria-labelledby="leaderboard-title">
+    <section className="portal-page" aria-labelledby="leaderboard-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="leaderboard-title" className="text-2xl font-semibold">Leaderboard</h2>
+        <h1 id="leaderboard-title" className="portal-title">Leaderboard</h1>
         <button className={button} type="button" onClick={() => load(offset)}>Refresh</button>
       </div>
-      {error ? <p className="mt-4" role="alert">{error}</p> : !page ? <p className="mt-4" role="status">Loading leaderboard…</p>
-        : !page.entries.length ? <p className="mt-4">No scored solutions yet.</p> : (
-          <table className="mt-4 w-full table-fixed text-left">
-            <thead><tr className="border-b border-neutral-400">
-              <th scope="col" className="w-12 py-2">Rank</th><th scope="col">Name</th>
-              <th scope="col" className="w-16 text-right">Points</th><th scope="col" className="w-16 text-right">Solved</th>
-            </tr></thead>
-            <tbody>{page.entries.map((entry, index) => (
-              <tr key={offset + index} className="border-b border-neutral-200">
-                <td className="py-2">{entry.rank}</td><td className="break-words px-1">{entry.name}</td>
-                <td className="text-right">{entry.points}</td><td className="text-right">{entry.solved}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+      {error ? <p className="portal-panel mt-6" role="alert">{error} Use Refresh to retry.</p>
+        : !page ? <p className="portal-panel mt-6" role="status">Loading leaderboard…</p>
+        : !page.entries.length ? <p className="portal-panel mt-6">No scored solutions yet.</p> : (
+          <div className="portal-panel mt-6">
+            <table className="w-full table-fixed text-left">
+              <thead><tr className="border-b border-neutral-300 text-sm text-neutral-700">
+                <th scope="col" className="w-12 py-2 sm:w-20">Rank</th><th scope="col">Name</th>
+                <th scope="col" className="w-16 text-right sm:w-24">Points</th><th scope="col" className="w-16 text-right sm:w-24">Solved</th>
+              </tr></thead>
+              <tbody className="divide-y divide-neutral-200">{page.entries.map((entry, index) => (
+                <tr key={offset + index}>
+                  <td className="py-3 tabular-nums">{entry.rank}</td><td className="break-words px-1 font-medium">{entry.name}</td>
+                  <td className="text-right tabular-nums">{entry.points}</td><td className="text-right tabular-nums">{entry.solved}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         )}
       {(offset > 0 || next !== null) && (
         <nav className="mt-4 flex gap-3" aria-label="Leaderboard pages">

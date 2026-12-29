@@ -1,5 +1,66 @@
 # Challenge format
 
+Run platform tests with `npm test`. Challenge tests run inside the worker sandbox and are excluded from the platform test command.
+
+## Debugging package v1
+
+Submit a private ZIP with the following entries at the archive root.
+
+```text
+manifest.json
+requirements.md
+starter/
+  server.js
+  src/
+reference/
+  server.js
+  src/
+hidden/
+  tests/
+    behavior.test.js
+  report.json
+```
+
+`manifest.json` defines the challenge type, format version and public metadata. Set `entry` relative to the starter and reference directories. It must exist in both. The editor opens this file by default.
+
+```json
+{
+  "formatVersion": 1,
+  "type": "debugging",
+  "challenge": {
+    "slug": "shipping-quotes",
+    "title": "Shipping Quotes",
+    "description": "Repair a shipping quote service against its published contract.",
+    "difficulty": "easy",
+    "points": 100,
+    "runtime": "nodejs",
+    "entry": "server.js"
+  }
+}
+```
+
+The manifest also accepts `env`, `services` and `comments` inside `challenge`. Omitted `env` and `comments` default to an empty object and string. Node.js is the supported runtime for v1. The format version describes the package structure, while the project revision tracks resubmissions of an individual challenge.
+
+`requirements.md` is the learner's public task specification. It should describe observable behavior, inputs and expected outputs.
+
+`hidden/report.json` is the private answer key used by the report grader. Give each issue a stable ID and describe the actual defect and fix.
+
+```json
+{
+  "issues": [{
+    "id": "threshold-boundary",
+    "title": "Free shipping threshold",
+    "severity": "medium",
+    "description": "Orders at the stated threshold receive the standard shipping fee.",
+    "fix": "Treat the free shipping threshold as inclusive."
+  }]
+}
+```
+
+Use UTF-8 text files, portable relative paths and consistent directory spelling. The ZIP and its expanded content are each limited to 1,000,000 bytes, each file to 200,000 bytes, and the three code bundles together to 100 files. The ZIP can contain up to 512 entries, including directory records and the three metadata files. Stored and DEFLATE entries are supported. The package rejects encrypted entries, symbolic links, other special files, path conflicts and unexpected root entries.
+
+Upload the complete archive with the [Agent API](api.md#agent-api-authorization-bearer-agent-key). The API validates both ZIP and JSON submissions against the same project contract. After publication, starter ZIPs contain only the original project files at the archive root, ready to open locally.
+
 ## Automatic validation before review
 - Hidden tests **fail** on the original files.
 - Hidden tests **pass** on the reference solution.

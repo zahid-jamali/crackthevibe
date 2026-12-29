@@ -1,13 +1,18 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { sendError } from '../controllers/auth.js';
-import { handleProjects, pageOffset, slug } from '../controllers/projects.js';
+import { handleProjects, pageOffset } from '../controllers/projects.js';
+import { slug } from '../challenges/schema.js';
 import { findKey } from '../models/api-keys.js';
 import { takeRequest } from '../models/rate-limits.js';
 
 const routes = [
   ['POST', /^\/api\/agent\/projects$/, 'submit', 'agent'],
+  ['GET', /^\/api\/agent\/projects$/, 'agentCatalog', 'agent'],
   ['GET', /^\/api\/agent\/projects\/([^/]+)$/, 'status', 'agent'],
+  ['PUT', /^\/api\/agent\/projects\/([^/]+)$/, 'revise', 'agent'],
+  ['GET', /^\/api\/agent\/projects\/([^/]+)\/starter$/, 'starter', 'agent'],
+  ['GET', /^\/api\/agent\/projects\/([^/]+)\/starter\.zip$/, 'starterZip', 'agent'],
   ['POST', /^\/api\/worker\/claim$/, 'claim', 'worker'],
   ['POST', /^\/api\/worker\/heartbeat$/, 'heartbeat', 'worker'],
   ['POST', /^\/api\/worker\/result$/, 'result', 'worker'],
@@ -18,6 +23,7 @@ const routes = [
   ['POST', /^\/api\/admin\/report-grades\/([^/]+)\/override$/, 'reportOverride', 'admin'],
   ['GET', /^\/api\/projects$/, 'catalog', 'public'],
   ['GET', /^\/api\/projects\/([^/]+)\/workspace$/, 'workspace', 'user'],
+  ['GET', /^\/api\/projects\/([^/]+)\/starter\.zip$/, 'starterZip', 'user'],
   ['POST', /^\/api\/submissions$/, 'submitSolution', 'user'],
   ['GET', /^\/api\/submissions\/([^/]+)$/, 'submissionResult', 'user'],
   ['GET', /^\/api\/leaderboard$/, 'leaderboard', 'public'],
@@ -80,7 +86,7 @@ export function createProjectRouter(config, pool, auth) {
     if (candidate && !identifier.safeParse(candidate).success) {
       return sendError(res, 400, 'INVALID_INPUT', 'Enter a valid project path.');
     }
-    if (['catalog', 'queue', 'leaderboard', 'reportGrades'].includes(action)) {
+    if (['catalog', 'agentCatalog', 'queue', 'leaderboard', 'reportGrades'].includes(action)) {
       const params = new URLSearchParams(query);
       const parsed = pageOffset.safeParse(params.get('offset') ?? '0');
       if (!parsed.success || params.size > 1 || (params.size && !params.has('offset'))) {

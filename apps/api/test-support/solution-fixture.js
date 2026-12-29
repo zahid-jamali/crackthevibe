@@ -47,12 +47,12 @@ export async function solutionFixture(context, { origin = 'https://app.example.t
   const agent = await issueKey(pool, 'agent', 'Test author');
   const worker = await issueKey(pool, 'worker', 'Test worker');
 
-  function call(path, { cookie, token, body, source = origin, ip = '192.0.2.21' } = {}) {
+  function call(path, { cookie, token, body, zip, method = body === undefined && !zip ? 'GET' : 'POST', source = origin, ip = '192.0.2.21' } = {}) {
     return fetch(base + path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: { 'X-Real-IP': ip, ...(cookie && { Cookie: cookie }), ...(token && { Authorization: `Bearer ${token}` }),
-        ...(body !== undefined && { Origin: source, 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        ...((body !== undefined || zip) && { Origin: source, 'Content-Type': zip ? 'application/zip' : 'application/json' }) },
+      body: zip ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal: AbortSignal.timeout(7000),
     });
   }

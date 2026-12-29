@@ -10,12 +10,13 @@ Goal: a first-time user solves a challenge without instructions. As simple as a 
 - Light theme first.
 
 ## Screens
+- **Portal navigation**: challenges, leaderboard and account have separate views. Superadmins also have a challenge review queue, which opens by default for their sessions.
 - **Account**: labelled email and password fields, an explicit signup switch, password visibility control and inline feedback. Explain the public display name before signup.
 - **Challenges**: simple list with title, level, points, solved mark.
-- **Workspace**: left = Task and file list; centre = editor; bottom = Report and Submit. Task open by default.
+- **Workspace**: Task and a folder-based file explorer sit beside the editor on desktop. The editor has closable file tabs, line numbers, search, per-file undo and syntax highlighting for JavaScript and JSON. Modified files are marked in the explorer and tabs. Task opens by default and learners can download the published starter ZIP.
 - **Result**: passed/failed, numbered check outcomes, total points, report grading status, score and bonus. Users can edit and submit again after a run finishes.
 - **Leaderboard**: rank, name, points, solved.
-- **Admin**: review shows requirements, original files, aggregate validation checks, and approve or reject controls.
+- **Admin**: the challenge review queue opens a dedicated detail view. Requirements and original files appear alongside aggregate sandbox checks and the publication decision. Rejection requires a reason and confirmation.
 
 ## Behaviour
 - Every view has loading, empty and error states. Errors say what to do next.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 const field = 'block w-full rounded-lg border border-neutral-400 bg-white px-3.5 py-2.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
-const primary = 'rounded-lg bg-neutral-950 px-4 py-3 font-semibold text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60';
+const primary = 'portal-primary';
 const secondary = 'font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60';
 
 function PasswordField({ registration = false }) {
@@ -40,16 +40,43 @@ export default function AccountPanel({
   const codeStep = challenge || Boolean(setupKey);
   const showCredentials = !user && !challenge;
   const showContext = showCredentials && !checking && !sessionError;
+  if (user && !enrollment) {
+    return (
+      <section className="portal-page" aria-labelledby="account-title">
+        <h1 className="portal-title" id="account-title">Account</h1>
+        <div className="portal-panel mt-6 max-w-2xl">
+          <h2 className="text-lg font-semibold">Profile</h2>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-neutral-600">Display name</dt>
+              <dd className="mt-1 break-words font-medium">{user.name}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-neutral-600">Email address</dt>
+              <dd className="mt-1 break-words font-medium">{user.email}</dd>
+            </div>
+            {user.role === 'superadmin' && (
+              <div>
+                <dt className="text-sm font-medium text-neutral-600">Role</dt>
+                <dd className="mt-1 font-medium">Superadmin</dd>
+              </div>
+            )}
+          </dl>
+          <div className="mt-5 border-t border-neutral-200 pt-5">
+            {error && <p className="mb-3" role="alert">{error}</p>}
+            <button className={primary} type="button" disabled={pending} onClick={onSignOut}>
+              {pending ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   let title = registration ? 'Create your account' : 'Sign in to CrackTheVibe';
   let description = registration ? 'Create an account to open project files and submit fixes.' : 'Pick up a challenge or review your previous results.';
   let action = registration ? 'Create account' : 'Sign in';
   let progress = registration ? 'Creating account…' : 'Signing in…';
-  if (user) {
-    title = `Welcome, ${user.name}`;
-    description = user.email;
-    action = 'Sign out';
-    progress = 'Signing out…';
-  }
   if (enrollment) {
     title = 'Set up an authenticator';
     description = 'Protect your superadmin account with an authenticator app.';
@@ -89,7 +116,6 @@ export default function AccountPanel({
             <>
               <h1 className="break-words text-3xl font-semibold tracking-tight">{title}</h1>
               <p className="mt-2 break-words text-neutral-700">{description}</p>
-              {user?.role === 'superadmin' && <p className="mt-2 text-sm font-medium">Superadmin</p>}
               {notice && <p className="mt-4 rounded-lg bg-neutral-100 p-3 text-sm" role="status">{notice}</p>}
               <form className="mt-6 grid gap-4" onSubmit={onSubmit} key={title + action} aria-busy={pending}>
                 {showCredentials && (

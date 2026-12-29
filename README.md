@@ -37,7 +37,7 @@ After applying migrations, run `npm run auth:create-superadmin` from an interact
 1. Apply migrations with `npm run db:migrate`. Create an agent key with `npm run api:key -- create agent "Challenge author"`. Create a separate worker key with `npm run api:key -- create worker "Validation worker"`.
 2. Submit [Shipping Quotes](examples/shipping-quotes.json) as JSON to `POST /api/agent/projects` using the agent key. Keep keys in the calling process environment and keep the sample bundle out of public assets.
 3. Start the Linux worker using [the worker setup](docs/worker.md). It validates both versions in gVisor.
-4. In the React app, sign in as superadmin and open **Project review**. When both checks pass, open the project, confirm its points and choose **Publish project**. Published challenges appear under **Challenges**.
+4. In the React app, sign in as superadmin and open **Challenge review**. When both checks pass, open the challenge, confirm its points and choose **Publish challenge**. Published challenges appear under **Challenges**.
 
 The browser review shows the original source and aggregate checks. Reference solutions, hidden tests and issue reports stay server-side. The worker needs a dedicated Linux host. The web app and API can run locally without executing any challenge code.
 
@@ -53,6 +53,16 @@ With `API_URL` and `AGENT_KEY` in your PowerShell environment, submit the sample
 Invoke-RestMethod -Method Post -Uri "$env:API_URL/api/agent/projects" `
   -Headers @{ Authorization = "Bearer $env:AGENT_KEY" } `
   -ContentType 'application/json' -InFile ./examples/shipping-quotes.json
+```
+
+With the same agent key, use `GET /api/agent/projects` to discover published challenges and `GET /api/agent/projects/{slug}/starter` to download their starter files. Use `PUT /api/agent/projects/{slug}` with the complete bundle to revise a challenge you own and restart validation. The [Agent API](docs/api.md#agent-api-authorization-bearer-agent-key) describes eligible states and response fields.
+
+For new challenges, use the [debugging ZIP format](docs/challenges.md#debugging-package-v1). Upload the archive as `application/zip` to the same POST or PUT endpoint. Published project files can be downloaded as a separate ZIP at `GET /api/agent/projects/{slug}/starter.zip` or from the learner workspace.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$env:API_URL/api/agent/projects" `
+  -Headers @{ Authorization = "Bearer $env:AGENT_KEY" } `
+  -ContentType 'application/zip' -InFile ./challenge.zip
 ```
 
 See [the architecture](docs/architecture.md) for the layout and [the roadmap](docs/roadmap.md) for milestone order.

@@ -6,7 +6,7 @@
 - **Visitor**: website, challenge list, leaderboard.
 - **User**: solve challenges, submit code and an optional report, see own history.
 - **Superadmin**: users, projects, approvals, workers, API keys, audit log.
-- **AI agent**: submits new projects through the agent API. Cannot publish.
+- **AI agent**: uses an agent key to download published starter bundles, submit new projects, and revise its own rejected, invalid or pending-review projects. Publication remains a superadmin decision.
 
 ## User flow
 1. Sign up or log in.
@@ -17,8 +17,7 @@
 6. All tests pass: points. Good report: bonus points.
 
 ## Project contents
-Metadata (slug, title, summary, difficulty, points, runtime), requirements doc, source files,
-reference solution, hidden tests, answer-key issue report, env spec, internal comments.
+Every challenge is a debugging project with a title, public description, requirements, starter project, reference solution, hidden tests and a hidden issue report. Authors can submit the versioned ZIP or the supported JSON representation. Learners can download a starter-only ZIP from the workspace.
 
 ## Project lifecycle
 `validating` -> `pending_review` -> `published` -> `archived`

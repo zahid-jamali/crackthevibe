@@ -17,9 +17,10 @@ test('workspace exposes original files only on published challenges to signed-in
   const workspace = await response.json();
   assert.deepEqual(workspace.files, sample.files);
   assert.equal(workspace.requirements, sample.requirements);
+  assert.equal(workspace.summary, sample.summary);
   assert.equal(workspace.entry, sample.entry);
   assert.deepEqual(workspace.attempts, []);
-  assert.deepEqual(Object.keys(workspace).sort(), ['attempts', 'draftOwner', 'entry', 'files', 'id', 'points', 'requirements', 'slug', 'title']);
+  assert.deepEqual(Object.keys(workspace).sort(), ['attempts', 'draftOwner', 'entry', 'files', 'id', 'points', 'requirements', 'slug', 'summary', 'title']);
   for (let index = 0; index < 120; index++) await takeRequest(pool, 'projects-ip:user', '192.0.2.99', 60, 120);
   assert.equal((await call(path, { cookie, ip: '192.0.2.99' })).status, 429);
 });

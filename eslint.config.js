@@ -1,5 +1,5 @@
 export default [
-  { ignores: ['**/.next/**', '**/dist/**', '**/coverage/**', '**/node_modules/**'] },
+  { ignores: ['challenge/**', '**/.next/**', '**/dist/**', '**/coverage/**', '**/node_modules/**'] },
   {
     files: ['**/*.{js,mjs,jsx}'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
