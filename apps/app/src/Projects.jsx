@@ -79,12 +79,12 @@ export default function Projects({ admin = false, onPublished, onOpen, onSignIn 
               <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                 {admin && <span className="rounded-full bg-neutral-100 px-3 py-1 text-sm font-medium">{statuses[project.status]}</span>}
                 {project.solved && <span className="text-sm font-medium">✓ Solved</span>}
-                <button className={button} type="button" aria-label={`${admin ? 'Review' : onOpen ? 'Open' : 'Sign in to open'} ${project.title}`}
+                <button className={button} type="button" aria-label={`${admin ? project.status === 'invalid' ? 'Inspect validation for' : 'Review' : onOpen ? 'Open' : 'Sign in to open'} ${project.title}`}
                   onClick={() => {
                     if (admin) { setNotice(''); setSelected(project.slug); }
                     else if (onOpen) onOpen(project.slug);
                     else onSignIn?.(project.slug);
-                  }}>{admin ? 'Review' : onOpen ? 'Open challenge' : 'Sign in to open'}</button>
+                  }}>{admin ? project.status === 'invalid' ? 'Inspect failure' : 'Review' : onOpen ? 'Open challenge' : 'Sign in to open'}</button>
               </div>
             </li>
           ))}
@@ -103,7 +103,7 @@ export default function Projects({ admin = false, onPublished, onOpen, onSignIn 
 /** @param {{ slug: string, onClose: () => void, onDecision: (status: string) => void, onGradeChanged?: () => void }} props */
 function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
   const [detail, setDetail] = useState(null);
-  const [fileIndex, setFileIndex] = useState(0);
+  const [filePath, setFilePath] = useState(null);
   const [decision, setDecision] = useState('published');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -116,16 +116,41 @@ function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    request(path, { signal: controller.signal })
-      .then((project) => {
+    let timer;
+    async function refresh() {
+      try {
+        const project = await request(path, { signal: controller.signal });
         if (!controller.signal.aborted) {
           setDetail(project);
-          setFileIndex(Math.max(0, project.files.findIndex(({ path }) => path === project.entry)));
+          if (project.status === 'validating') timer = setTimeout(refresh, 5000);
         }
-      })
-      .catch((failure) => { if (!controller.signal.aborted) setError(failure.message); });
-    return () => controller.abort();
+      } catch (failure) {
+        if (!controller.signal.aborted) setError(failure.message);
+      }
+    }
+    refresh();
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [path, revision]);
+
+  function refreshDetail() {
+    setError('');
+    setRevision((value) => value + 1);
+  }
+
+  async function revalidate() {
+    if (pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const updated = await request(`${path}/retry-validation`, { data: { revision: detail.revision } });
+      setDetail((previous) => ({ ...previous, ...updated, checks: null, reviewReason: null }));
+      refreshDetail();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -141,24 +166,45 @@ function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
       await request(`${path}/decision`, { data });
       onDecision(decision);
     } catch (failure) {
-      setError(failure.status === 409 ? 'This challenge changed. Return to the queue and reopen the review.' : failure.message);
+      setError(failure.status === 409 ? 'This challenge changed. Refresh the review before making a decision.' : failure.message);
     } finally {
       setPending(false);
     }
   }
 
+  const file = detail?.files.find(({ path }) => path === filePath)
+    ?? detail?.files.find(({ path }) => path === detail.entry)
+    ?? detail?.files[0];
+
   return (
     <section className="portal-page" aria-label="Selected challenge">
-      <button ref={back} className={button} type="button" onClick={onClose} disabled={pending}>← Challenge review</button>
+      <div className="flex flex-wrap justify-between gap-3">
+        <button ref={back} className={button} type="button" onClick={onClose} disabled={pending}>← Challenge review</button>
+        {detail && <button className={button} type="button" onClick={refreshDetail} disabled={pending}>Refresh review</button>}
+      </div>
       {!detail ? (error
         ? <div className="portal-panel mt-4">
           <p role="alert">{error}</p>
-          <button className={`${button} mt-3`} type="button" onClick={() => { setError(''); setRevision((value) => value + 1); }}>Retry</button>
+          <button className={`${button} mt-3`} type="button" onClick={refreshDetail}>Retry</button>
         </div>
         : <p role="status" className="mt-3">Loading challenge…</p>) : (
         <>
           <h1 className="portal-title mt-5 break-words">{detail.title}</h1>
           <p className="mt-2 text-neutral-700">{statuses[detail.status]} · Revision {detail.revision}</p>
+          {error && <p className="portal-panel mt-4" role="alert">{error}</p>}
+          {detail.status === 'invalid' && (
+            <section className="portal-panel mt-5" aria-labelledby="failed-review-heading">
+              <h2 id="failed-review-heading" className="text-lg font-semibold">Resolve validation before publishing</h2>
+              <p className="mt-2 break-words text-neutral-700">{detail.reviewReason
+                ?? 'This run recorded a failed check without a reason. Retry validation to run the current bundle again.'}</p>
+              <button type="button" className="portal-primary mt-4" onClick={revalidate} disabled={pending}>
+                {pending ? 'Queueing validation…' : 'Retry validation'}
+              </button>
+            </section>
+          )}
+          {detail.status === 'validating' && (
+            <p className="portal-panel mt-5" role="status">Validation is queued or running. This review updates automatically.</p>
+          )}
           <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
             <div className="min-w-0 space-y-4">
               <section className="portal-panel">
@@ -169,36 +215,31 @@ function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
                 <h2 className="text-lg font-semibold">Original source</h2>
                 <p className="mt-2 break-words text-sm text-neutral-700">Entry file <code>{detail.entry}</code></p>
                 <label className="mt-3 block text-sm font-medium">File
-                  <select className={field} value={fileIndex} onChange={(event) => setFileIndex(Number(event.target.value))}>
-                    {detail.files.map((file, index) => <option key={file.path} value={index}>{file.path}</option>)}
+                  <select className={field} value={file?.path ?? ''} onChange={(event) => setFilePath(event.target.value)}>
+                    {detail.files.map((entry) => <option key={entry.path} value={entry.path}>{entry.path}</option>)}
                   </select>
                 </label>
                 <pre className="mt-3 max-h-96 overflow-auto rounded bg-neutral-100 p-3 text-sm"
-                  tabIndex={0} aria-label="Original file contents">{detail.files[fileIndex]?.content}</pre>
+                  tabIndex={0} aria-label="Original file contents">{file?.content}</pre>
               </section>
             </div>
             <aside className="min-w-0 space-y-4" aria-label="Validation and decision">
               <section className="portal-panel">
                 <h2 className="text-lg font-semibold">Sandbox validation</h2>
                 <dl className="mt-3 grid gap-3 text-sm">
-                  <div><dt>Tests detect bugs in original</dt><dd className="font-semibold">{checkStatus(detail.checks?.check_original)}</dd></div>
-                  <div><dt>Reference solution passes tests</dt><dd className="font-semibold">{checkStatus(detail.checks?.check_solution)}</dd></div>
+                  <div><dt>Tests detect bugs in original</dt><dd className="font-semibold">{checkStatus(detail.checks?.check_original, detail.status)}</dd></div>
+                  <div><dt>Reference solution passes tests</dt><dd className="font-semibold">{checkStatus(detail.checks?.check_solution, detail.status)}</dd></div>
                 </dl>
               </section>
-              {detail.reviewReason && (
+              {detail.status === 'rejected' && detail.reviewReason && (
                 <section className="portal-panel">
                   <h2 className="text-lg font-semibold">Rejection reason</h2>
                   <p className="mt-2 whitespace-pre-wrap break-words">{detail.reviewReason}</p>
                 </section>
               )}
               {detail.status === 'pending_review' && (
-                <form className="portal-panel grid gap-3" onSubmit={submit} aria-busy={pending}>
+                <form key={detail.revision} className="portal-panel grid gap-3" onSubmit={submit} aria-busy={pending}>
                   <h2 className="text-lg font-semibold">Review decision</h2>
-                  <label className="text-sm font-medium">Outcome
-                    <select className={field} value={decision} onChange={(event) => setDecision(event.target.value)} disabled={pending}>
-                      <option value="published">Approve and publish</option><option value="rejected">Reject</option>
-                    </select>
-                  </label>
                   {decision === 'published' ? (
                     <label className="text-sm font-medium">Challenge points
                       <input className={field} type="number" name="points" min="1" max="10000" defaultValue={detail.points} required disabled={pending} />
@@ -208,9 +249,12 @@ function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
                       <textarea className={field} name="reason" rows={4} maxLength={1000} required disabled={pending} />
                     </label>
                   )}
-                  {error && <p role="alert" className="text-sm">{error}</p>}
                   <button type="submit" className="portal-primary" disabled={pending}>
-                    {pending ? 'Saving…' : decision === 'published' ? 'Publish challenge' : 'Reject challenge'}
+                    {pending ? 'Saving…' : decision === 'published' ? 'Approve and publish' : 'Confirm rejection'}
+                  </button>
+                  <button type="button" className={button} disabled={pending}
+                    onClick={() => setDecision(decision === 'published' ? 'rejected' : 'published')}>
+                    {decision === 'published' ? 'Reject with reason' : 'Cancel rejection'}
                   </button>
                 </form>
               )}
@@ -230,6 +274,8 @@ function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
   );
 }
 
-function checkStatus(value) {
-  return value === true ? '✓ Passed' : value === false ? '× Failed' : '◷ Waiting';
+function checkStatus(value, status) {
+  if (value === true) return '✓ Passed';
+  if (value === false) return '× Failed';
+  return status === 'invalid' ? '— No result' : '◷ Waiting';
 }

@@ -14,7 +14,7 @@ export async function claimJob(pool, workerId) {
       WHERE p.status = 'validating' AND j.submission_id IS NULL AND j.status = 'running'
         AND j.attempts = 3 AND j.lease_until <= now()
     )
-    UPDATE projects p SET status = 'invalid' FROM exhausted e
+    UPDATE projects p SET status = 'invalid', review_reason = 'The worker did not finish validation after three attempts. Check worker availability, then retry validation.' FROM exhausted e
     WHERE p.id = e.id AND p.status = 'validating' AND p.revision = e.revision
   `);
   const { rows: [job] } = await pool.query(`
@@ -45,6 +45,15 @@ export async function extendJob(pool, workerId, jobId) {
     WHERE id = $1 AND worker_id = $2 AND status = 'running' AND lease_until > now()
   `, [jobId, workerId]);
   return rowCount > 0;
+}
+
+function validationFailure(kind, result) {
+  if (result.error === 'challenge_unreachable') return 'The tester could not connect to the challenge. Check that the entry starts and listens on the supplied HOST and PORT.';
+  if (result.error === 'sandbox_checks_unavailable') return 'The hidden suite did not complete with usable assertions. Check the test entry files and worker diagnostics.';
+  if (result.error) return 'The worker could not complete the sandbox run. Check the worker service, then retry validation.';
+  return kind === 'check_original'
+    ? 'The hidden suite passed on the starter. The author needs a test that detects the reported bug.'
+    : 'The reference solution failed a hidden check. The author needs to revise the solution or tests.';
 }
 
 /** @param {import('pg').Pool} pool @param {string} workerId @param {object} result */
@@ -89,11 +98,11 @@ export async function finishJob(pool, workerId, result) {
     `, [result.jobId, workerId, valid]);
     if (rowCount) {
       await client.query(`
-        UPDATE projects SET status = CASE WHEN $2 THEN 'pending_review' ELSE 'invalid' END
+        UPDATE projects SET status = CASE WHEN $2 THEN 'pending_review' ELSE 'invalid' END, review_reason = $3
         WHERE id = $1 AND (NOT $2 OR NOT EXISTS (
           SELECT 1 FROM jobs WHERE project_id = $1 AND submission_id IS NULL AND validation_passed IS DISTINCT FROM true
         ))
-      `, [job.project_id, valid]);
+      `, [job.project_id, valid, valid ? null : validationFailure(job.kind, result)]);
     }
     await client.query('COMMIT');
     return rowCount > 0;

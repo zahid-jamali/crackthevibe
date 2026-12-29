@@ -90,6 +90,28 @@ export async function reviewProject(pool, slug) {
   return row;
 }
 
+/** @param {import('pg').Pool} pool @param {string} actor @param {string} slug @param {number} revision */
+export async function retryValidation(pool, actor, slug, revision) {
+  const { rows: [row] } = await pool.query(`
+    WITH retried AS (
+      UPDATE projects SET status = 'validating', review_reason = NULL, revision = revision + 1
+      WHERE slug = $1 AND status = 'invalid' AND revision = $2
+      RETURNING id, slug, status, revision
+    ), queued AS (
+      INSERT INTO jobs (id, project_id, kind)
+      SELECT generated.id, retried.id, generated.kind FROM retried
+      CROSS JOIN (VALUES ($4::uuid, 'check_original'), ($5::uuid, 'check_solution')) AS generated(id, kind)
+      ON CONFLICT (project_id, kind) WHERE submission_id IS NULL DO UPDATE
+      SET id = EXCLUDED.id, status = 'queued', worker_id = NULL, lease_until = NULL,
+        attempts = 0, validation_passed = NULL, created_at = EXCLUDED.created_at
+    ), audit AS (
+      INSERT INTO audit_log (actor, action, target) SELECT $3, 'validation_retried', id FROM retried
+    )
+    SELECT id, slug, status, revision FROM retried
+  `, [slug, revision, actor, randomUUID(), randomUUID()]);
+  return row;
+}
+
 /** @param {import('pg').Pool} pool @param {string} actor @param {string} slug @param {object} decision */
 export async function decideProject(pool, actor, slug, { status, reason, points, revision }) {
   const { rows: [row] } = await pool.query(`

@@ -19,6 +19,7 @@ const routes = [
   ['GET', /^\/api\/admin\/projects$/, 'queue', 'admin'],
   ['GET', /^\/api\/admin\/projects\/([^/]+)$/, 'review', 'admin'],
   ['POST', /^\/api\/admin\/projects\/([^/]+)\/decision$/, 'decision', 'admin'],
+  ['POST', /^\/api\/admin\/projects\/([^/]+)\/retry-validation$/, 'retryValidation', 'admin'],
   ['GET', /^\/api\/admin\/projects\/([^/]+)\/report-grades$/, 'reportGrades', 'admin'],
   ['POST', /^\/api\/admin\/report-grades\/([^/]+)\/override$/, 'reportOverride', 'admin'],
   ['GET', /^\/api\/projects$/, 'catalog', 'public'],
@@ -74,6 +75,7 @@ export function createProjectRouter(config, pool, auth) {
       }
       actor = session.user.id;
       if (action === 'submitSolution' && await limit(pool, res, 'solution-user', actor, 600, 10, true)) return;
+      if (action === 'retryValidation' && await limit(pool, res, 'validation-retry-admin', actor, 600, 5, true)) return;
     }
     if (action === 'catalog' && req.headers.cookie) {
       const session = await auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) });

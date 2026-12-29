@@ -38,7 +38,7 @@ if (available && !broken) {
 }
 
 if (!available || broken || !tests.length) {
-  console.log(JSON.stringify({ passed: false, tests: [], error: 'sandbox_checks_unavailable' }));
+  console.log(JSON.stringify({ passed: false, tests: [], error: available ? 'sandbox_checks_unavailable' : 'challenge_unreachable' }));
 } else {
   console.log(JSON.stringify({ passed: tests.every(({ ok }) => ok), tests }));
 }

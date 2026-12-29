@@ -14,6 +14,8 @@ The report grading migration reserves one eligible report per account and projec
 
 The project revisions migration adds a revision number. Replacing an eligible bundle increments that number and resets both validation jobs with fresh IDs in one statement. An admin decision checks the reviewed revision before writing its audit row.
 
+The validation retry migration adds an audit action for retries. A retry resets just the two validation jobs and advances the failed revision in the same statement as its audit entry.
+
 | Table | Key fields |
 |---|---|
 | users, sessions, ... | managed by the auth library, plus `role`, `banned` |

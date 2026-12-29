@@ -36,6 +36,7 @@ The sample runner uses the preloaded Node.js image and built-in modules. It does
 
 ## Results
 Return test names and pass/fail to the worker API only. It stores aggregate checks. Captured sandbox logs and assertion details are excluded from browser and agent responses.
+The worker distinguishes an unreachable app from an incomplete test suite. The API maps those outcomes to fixed review messages and never returns raw worker errors.
 
 ## Oracle free tier
 Use the architecture-matched Node.js image and a gVisor release supporting that host. Keep a setup script, since idle instances can be reclaimed.

@@ -86,10 +86,13 @@ For a `submission` job, the application bundle is the learner's submission. A co
 | `GET /api/admin/projects?offset=0` | Project metadata and statuses, paginated with pending reviews first |
 | `GET /api/admin/projects/{slug}` | Metadata, revision, requirements, original source, aggregate checks and review reason |
 | `POST /api/admin/projects/{slug}/decision` | `{ status: "published", points, revision }` or `{ status: "rejected", reason, revision }` |
+| `POST /api/admin/projects/{slug}/retry-validation` | `{ revision }` → `202 { id, slug, status: "validating", revision }` for the current failed revision |
 | `GET /api/admin/projects/{slug}/report-grades?offset=0` | Eligible reports and grading status, paginated |
 | `POST /api/admin/report-grades/{submissionId}/override` | `{ score, reason }` for a completed or exhausted report grade |
 
 Decisions require a matching app origin and a project in `pending_review`. Existing decisions and projects that have not passed validation return `409`. Decisions are audited. Operator key administration runs on the server via `npm run api:key`.
 Send the revision returned by the review endpoint. A stale revision returns `409`. Omitting it is supported for revision 1.
+
+Retry requires a verified superadmin session and a matching app origin. It starts both checks with fresh job IDs, advances the revision, and records an audit entry. The limit is five requests per 10 minutes per superadmin. Failed runs include a fixed, safe diagnostic in `reviewReason`; older failures may have no recorded reason.
 
 Score overrides also require a matching app origin. They update the bonus and leaderboard and record the previous score, new score, superadmin and reason in the audit log.

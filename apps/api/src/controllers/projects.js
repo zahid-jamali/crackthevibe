@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { readChallengeArchive, writeStarterArchive } from '../challenges/archive.js';
 import { files, maxPackageBytes, points, project, slug, validText } from '../challenges/schema.js';
-import { agentProject, decideProject, listProjects, publishedStarter, reviewProject, reviseProject, submitProject } from '../models/projects.js';
+import { agentProject, decideProject, listProjects, publishedStarter, retryValidation, reviewProject, reviseProject, submitProject } from '../models/projects.js';
 import { claimJob, extendJob, finishJob } from '../models/validation-jobs.js';
 import { leaderboard, openWorkspace, readSubmission, submitSolution } from '../models/submissions.js';
 import { listReportGrades, overrideReportGrade } from '../models/report-grades.js';
@@ -20,6 +20,7 @@ const result = heartbeat.extend({
   error: z.string().min(1).max(160).optional(),
 }).refine((body) => body.error ? !body.passed : body.tests.length > 0 && body.passed === body.tests.every(({ ok }) => ok));
 const empty = z.strictObject({});
+const retry = z.strictObject({ revision: z.int32().positive() });
 const submission = z.strictObject({ slug, files, report: z.string().trim().max(20_000).optional() }).refine(validText);
 const reportOverride = z.strictObject({
   score: z.number().int().min(0).max(100),
@@ -125,6 +126,12 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
       if (!data) return;
       const row = await decideProject(pool, actor, value, data);
       return row ? sendJson(res, 200, row) : sendError(res, 409, 'STATE_CONFLICT', 'This project is no longer available for a decision.');
+    }
+    case 'retryValidation': {
+      const data = await json(req, res, retry);
+      if (!data) return;
+      const row = await retryValidation(pool, actor, value, data.revision);
+      return row ? sendJson(res, 202, row) : sendError(res, 409, 'STATE_CONFLICT', 'Only the current failed revision can be retried.');
     }
     case 'claim': {
       if (!await json(req, res, empty)) return;
