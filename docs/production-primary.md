@@ -277,6 +277,7 @@ proxy_read_timeout 30s;
 NGINX
 sudo tee /etc/nginx/conf.d/crackthevibe-limits.conf >/dev/null <<'NGINX'
 limit_req_zone $binary_remote_addr zone=ctv_auth:10m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=ctv_preview:10m rate=25r/s;
 map $uri $ctv_app_cache_control {
     default "";
     /index.html "no-store";
@@ -307,7 +308,7 @@ server {
     include /etc/nginx/snippets/crackthevibe-app-access.conf;
     add_header X-Robots-Tag "noindex" always;
     add_header Cache-Control $ctv_app_cache_control always;
-    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'nonce-$request_id'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" always;
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'nonce-$request_id'; frame-src https://preview.crackthevibe.io; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'" always;
 
     location = /index.html {
         etag off;
@@ -329,6 +330,14 @@ server {
     }
     location ^~ /api/practice-runs/ {
         client_max_body_size 1m;
+        include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
+    }
+    location ^~ /api/previews/ {
+        client_max_body_size 1m;
+        include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
+    }
+    location ~ ^/api/projects/[^/]+/comments$ {
+        client_max_body_size 12k;
         include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
     }
     location = /api/worker/result {
@@ -368,6 +377,50 @@ sudo /snap/bin/certbot renew --dry-run
 ```
 
 The public site supplies its own nonce-based CSP. The app host uses a per-request style nonce for the editor and marks the HTML response `no-store`. Check that `nginx -V` includes `--with-http_sub_module` before reloading. The API trusts the `X-Real-IP` overwritten by this nginx configuration, so keep the Node API bound to loopback. These proxy includes assume nginx receives clients directly. Review trusted proxy settings separately if inserting a CDN or load balancer. [nginx proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) [nginx substitution filter](https://nginx.org/en/docs/http/ngx_http_sub_module.html)
+
+After each deploy, check the active app vhost from an allowlisted address using a deep link such as `/login`. A placeholder in the HTML or a missing matching CSP nonce blocks the editor stylesheet.
+
+```bash
+check_dir=$(mktemp -d)
+curl -fsS -D "$check_dir/headers" -o "$check_dir/page" https://app.crackthevibe.io/login
+style_nonce=$(sed -n 's/.*name="ctv-style-nonce" content="\([a-f0-9]\{32\}\)".*/\1/p' "$check_dir/page")
+test -n "$style_nonce" && grep -i '^content-security-policy:' "$check_dir/headers" | grep -F "'nonce-$style_nonce'"
+```
+
+### Browser previews
+
+Create the `preview.crackthevibe.io` A record with the primary address. Add this name to the port 80 ACME server's `server_name`, validate and reload nginx, then issue the separate certificate:
+
+```bash
+sudo /snap/bin/certbot certonly --webroot -w /var/www/acme --cert-name preview.crackthevibe.io -d preview.crackthevibe.io
+```
+
+Set `PREVIEW_URL=https://preview.crackthevibe.io` in the primary shared environment and add the following server block to the HTTPS configuration. The preview host deliberately has its own TLS directives because the app TLS snippet sets an anti-framing header. The API supplies the preview document's sandbox and framing policy.
+
+```nginx
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name preview.crackthevibe.io;
+    ssl_certificate /etc/letsencrypt/live/preview.crackthevibe.io/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/preview.crackthevibe.io/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Robots-Tag "noindex" always;
+    access_log off;
+    location ^~ /_preview/ {
+        limit_req zone=ctv_preview burst=120 nodelay;
+        limit_req_status 429;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_hide_header Set-Cookie;
+        include /etc/nginx/snippets/crackthevibe-api-proxy.conf;
+    }
+    location / { return 404; }
+}
+```
+
+Test nginx before reloading. Browser preview supports static HTML and relative CSS, JavaScript and assets in the draft's HTML directory. Test one HTML challenge from the signed-in workspace after rollout. Preview URLs expire after 10 minutes, and each new preview replaces the learner's last preview.
 
 ## 7. Verify and roll back
 

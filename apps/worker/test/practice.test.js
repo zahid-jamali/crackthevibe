@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runPracticeRequest } from '../harness/practice.mjs';
+import { runTerminal } from '../harness/terminal.mjs';
 
 test('practice HTTP returns bounded text and keeps redirects as responses', async (t) => {
   let redirected = false;
@@ -24,4 +26,17 @@ test('practice HTTP returns bounded text and keeps redirects as responses', asyn
   assert.equal(redirect.response.status, 302);
   assert.equal(redirected, false);
   assert.deepEqual(await runPracticeRequest(base, { method: 'GET', path: 'https://example.test/' }), { error: 'request_failed' });
+});
+
+test('terminal captures stdin, output streams and exit code within the output budget', async () => {
+  const entry = fileURLToPath(new URL('./fixtures/terminal-echo.mjs', import.meta.url));
+  const short = await runTerminal(entry, 'hello\n');
+  assert.equal(short.stdout, 'Read: hello\n');
+  assert.equal(short.stderr, 'fixture diagnostic');
+  assert.equal(short.exitCode, 3);
+  assert.equal(short.timedOut, false);
+  assert.equal(short.truncated, false);
+  const long = await runTerminal(entry, 'x'.repeat(5000));
+  assert.equal(long.stdout.length, 4096);
+  assert.equal(long.truncated, true);
 });

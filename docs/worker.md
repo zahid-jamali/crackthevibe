@@ -20,6 +20,7 @@ Workers can run on separate hosts concurrently. Startup removes containers and n
 User code and hidden tests are never in the same container.
 
 When the grading queue is empty, the worker can claim a practice request. It starts a fresh app in the same isolated network and runs a trusted HTTP client from the tester container. The tester targets the app address only, does not follow redirects, and returns a bounded text response. Practice jobs carry only the learner draft and sandbox configuration.
+Terminal practice uses the same resource limits and a fixed Node.js command inside the sandbox. The wrapper passes the submitted text to standard input, captures standard output and standard error, and stops the program after eight seconds. Any input file mounted for a terminal run belongs to that run.
 
 The mock container mounts the trusted fixed-response server only. Its credential is generated for the job. The app receives that credential and the mock's private address. The report grader's provider settings remain on the primary server.
 

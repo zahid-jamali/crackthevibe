@@ -22,6 +22,7 @@ The server-side provisioning command creates a new account pending TOTP enrollme
 - File paths: relative only; reject `..`, absolute paths, backslashes and dot files.
 - Challenge archives are authenticated and size-limited before parsing. The API reads validated UTF-8 entries in memory and sends only the normalized project to storage. Starter ZIPs are generated separately from the published starter field.
 - Practice HTTP requests target only the fresh app inside its worker network. Redirects are displayed without being followed, app ports are never published, and response text is rendered as text. Browser cookies and platform credentials are never forwarded to the sandbox.
+- Browser preview capabilities expire after 10 minutes. Only the dedicated preview host serves draft assets. Preview documents run in an opaque sandbox, with script, asset loads and fetches restricted to that preview's asset path and with no form submissions. Preview access logs are disabled because the URLs grant access.
 - The local Vite file server is scoped to the React workspace. Agent bundles and the API workspace stay outside its allowlist.
 
 ## Rate limits (starting values, store in Postgres)

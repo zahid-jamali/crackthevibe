@@ -17,6 +17,7 @@ async function call(path, body) {
     redirect: 'error',
   });
   if (path === 'practice-claim' && response.status === 404) return null;
+  if (path === 'practice-claim' && body.terminal && response.status === 400) return call(path, {});
   if (!response.ok) throw new Error(`Worker API request rejected (${response.status})`);
   return response.status === 204 ? null : response.json();
 }
@@ -27,7 +28,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => stop.abor
 
 while (!stop.signal.aborted) {
   try {
-    const job = await call('claim', {}) ?? await call('practice-claim', {});
+    const job = await call('claim', {}) ?? await call('practice-claim', { terminal: true });
     if (job) {
       const practice = job.kind === 'practice';
       const heartbeat = practice ? null : setInterval(() => {

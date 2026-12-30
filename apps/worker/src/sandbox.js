@@ -12,6 +12,7 @@ const workspace = 'crackthevibe-validation-';
 const net = { cidr: '172.30.90.0/29', app: '172.30.90.2', tester: '172.30.90.3', mock: '172.30.90.4' };
 const harness = fileURLToPath(new URL('../harness/check.mjs', import.meta.url));
 const practiceHarness = fileURLToPath(new URL('../harness/practice.mjs', import.meta.url));
+const terminalHarness = fileURLToPath(new URL('../harness/terminal.mjs', import.meta.url));
 const mockHarness = fileURLToPath(new URL('../harness/mock-llm.mjs', import.meta.url));
 const imageId = /^sha256:[a-f0-9]{64}$/;
 
@@ -105,6 +106,7 @@ export async function runValidation(job, image) {
   const started = [];
   const deadline = Date.now() + 60_000;
   const practice = job.kind === 'practice';
+  const terminal = practice && job.request.mode === 'terminal';
   try {
     await writeBundle(appFiles, job.files);
     await writeBundle(testFiles, practice ? [{ path: 'request.json', content: JSON.stringify(job.request) }] : job.tests);
@@ -118,6 +120,13 @@ export async function runValidation(job, image) {
       await startLlm(mockName, network, image, mock, deadline);
     }
     started.push(app);
+    if (terminal) {
+      const output = await docker(['run', ...containerArgs(app, network, net.app), ...mount(appFiles, '/challenge'),
+        ...mount(testFiles, '/runner-input'), ...mount(terminalHarness, '/runner/terminal.mjs'),
+        '--workdir', '/challenge', ...extraEnv, image, 'node', '/runner/terminal.mjs', `/challenge/${job.entry}`],
+      Math.min(20_000, Math.max(1, deadline - Date.now())));
+      return JSON.parse(output);
+    }
     await docker(['run', '-d', ...containerArgs(app, network, net.app), ...mount(appFiles, '/challenge'),
       '--workdir', '/challenge', '--env', 'HOST=0.0.0.0', '--env', 'PORT=3000', ...extraEnv,
       image, 'node', `/challenge/${job.entry}`], Math.max(1, deadline - Date.now()));

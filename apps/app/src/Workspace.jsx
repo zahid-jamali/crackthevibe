@@ -1,8 +1,11 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { requestJson } from './api.js';
 import { loadDraft, storeDraft } from './drafts.js';
 import ProjectFiles from './ProjectFiles.jsx';
 import PracticePanel from './PracticePanel.jsx';
+import TaskBrief from './TaskBrief.jsx';
+import BrowserPreview from './BrowserPreview.jsx';
+import ProjectDiscussion from './ProjectDiscussion.jsx';
 
 const CodeEditor = lazy(async () => {
   const [{ default: Editor }, { default: languageFor }] = await Promise.all([
@@ -29,8 +32,8 @@ class EditorBoundary extends Component {
     }
     return (
       <>
-        <p className="bg-neutral-100 px-3 py-2 text-sm" role="status">Advanced editor unavailable. You can keep editing in plain text.</p>
-        <textarea className="block min-h-80 w-full resize-y bg-white p-3 font-mono text-sm focus-visible:outline-2 focus-visible:-outline-offset-2"
+        <p className="bg-[#293548] px-3 py-2 text-sm text-white" role="status">Editor styles could not load. Your draft is available below. If reloading does not help, contact the platform operator.</p>
+        <textarea className="block min-h-0 w-full flex-1 resize-none bg-[#16191e] p-3 font-mono text-sm text-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2"
           aria-label={`Edit ${path}`} value={content} onChange={(event) => onChange(path, event.target.value)}
           wrap="off" spellCheck={false} autoCapitalize="off" autoCorrect="off" />
       </>
@@ -38,9 +41,7 @@ class EditorBoundary extends Component {
   }
 }
 
-const button = 'rounded border border-neutral-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
-const tabs = ['Task', 'Files', 'Code', 'Run', 'Report', 'Results'];
-const panelButton = 'rounded px-3 py-2 text-sm font-semibold hover:bg-neutral-100 focus-visible:outline-2 aria-pressed:bg-neutral-200';
+const tools = { http: 'HTTP', terminal: 'Terminal', browser: 'Browser', submissions: 'Submissions' };
 const labels = {
   queued: '◷ Queued', running: '◷ Running', passed: '✓ Passed', failed: '× Failed', error: '! Could not grade',
 };
@@ -68,33 +69,32 @@ export default function Workspace({ slug, onClose, onSolved }) {
     return () => controller.abort();
   }, [slug, retry]);
 
+  if (project) return <Editor project={project} onClose={onClose} onSolved={onSolved} />;
+
   return (
-    <section className="mx-auto max-w-[100rem] px-3 pb-10 pt-4 sm:px-6 sm:pt-6" aria-labelledby="workspace-title">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="button" className={button} onClick={onClose}>← Challenges</button>
-        <h1 id="workspace-title" className="min-w-0 break-words text-xl font-semibold tracking-tight sm:text-2xl">
-          {project?.title ?? 'Challenge workspace'}
-        </h1>
-        {project && <a className={`${button} sm:ml-auto`} href={`/api/projects/${slug}/starter.zip`} download>Download starter ZIP</a>}
-      </div>
-      {error ? (
-        <div className="mt-4">
-          <p role="alert">{error}</p>
-          <button className={button} type="button" onClick={() => { setError(''); setRetry(retry + 1); }}>Retry</button>
-        </div>
-      ) : project ? <Editor project={project} onSolved={onSolved} />
-        : <p className="mt-4" role="status">Loading challenge…</p>}
+    <section className="portal-page" aria-labelledby="workspace-title">
+      <button type="button" className="workspace-button" onClick={onClose}>← Challenges</button>
+      <h1 id="workspace-title" className="portal-title mt-4">Challenge workspace</h1>
+      {error ? <div className="mt-4">
+        <p role="alert">{error}</p>
+        <button className="workspace-button mt-2" type="button" onClick={() => { setError(''); setRetry(retry + 1); }}>Retry</button>
+      </div> : <p className="mt-4" role="status">Loading challenge…</p>}
     </section>
   );
 }
 
-function Editor({ project, onSolved }) {
+function Editor({ project, onClose, onSolved }) {
   const [draft, setDraft] = useState(() => loadDraft(project));
   const [path, setPath] = useState(project.entry);
   const [openFiles, setOpenFiles] = useState([project.entry]);
   const [editorRevision, setEditorRevision] = useState(0);
-  const [tab, setTab] = useState('Task');
-  const [tool, setTool] = useState('Run');
+  const [sidebar, setSidebar] = useState('files');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [tool, setTool] = useState('http');
+  const [dockOpen, setDockOpen] = useState(false);
+  const [dockExpanded, setDockExpanded] = useState(false);
+  const [loadedTools, setLoadedTools] = useState({});
+  const [openDiscussion, setOpenDiscussion] = useState(false);
   const [attempts, setAttempts] = useState(project.attempts);
   const initialActive = project.attempts.find(({ status }) => active(status));
   const [runningId, setRunningId] = useState(initialActive?.id ?? null);
@@ -105,9 +105,17 @@ function Editor({ project, onSolved }) {
   const [resultError, setResultError] = useState('');
   const [retry, setRetry] = useState(0);
   const [draftSaved, setDraftSaved] = useState(true);
+  const options = useRef(null);
+  const filePicker = useRef(null);
+  const compactFiles = useRef(null);
+  const sidebarTabs = useRef(null);
+  const editorRegion = useRef(null);
+  const workbenchToggle = useRef(null);
   const current = draft.files.find((file) => file.path === path);
   const changed = new Set(draft.files.filter((file, index) => file.content !== project.files[index].content).map((file) => file.path));
   const busy = pending || Boolean(runningId);
+  const latest = attempts[0];
+  const hasHtml = project.files.some((file) => /\.html$/i.test(file.path));
 
   useEffect(() => { setDraftSaved(storeDraft(project, draft)); }, [project, draft]);
 
@@ -151,7 +159,7 @@ function Editor({ project, onSolved }) {
       setResult(null);
       setSelectedId(entry.id);
       setRunningId(entry.id);
-      selectTool('Results');
+      showSubmissions();
     } catch (failure) {
       setError(failure.message);
       if (failure.status === 409) {
@@ -161,7 +169,7 @@ function Editor({ project, onSolved }) {
           if (currentRun) {
             setSelectedId(currentRun.id);
             setRunningId(currentRun.id);
-            selectTool('Results');
+            showSubmissions();
           }
         }).catch((refreshError) => setError(refreshError.message));
       }
@@ -186,7 +194,29 @@ function Editor({ project, onSolved }) {
   function openFile(nextPath) {
     setOpenFiles((previous) => previous.includes(nextPath) ? previous : [...previous, nextPath]);
     setPath(nextPath);
-    setTab('Code');
+    if (sidebarOpen && compactFiles.current.getClientRects().length) {
+      setSidebarOpen(false);
+      focusEditor();
+    }
+  }
+
+  function focusEditor() {
+    globalThis.requestAnimationFrame(() => {
+      const region = editorRegion.current;
+      (region?.querySelector('.cm-content, textarea') ?? region)?.focus();
+    });
+  }
+
+  function showFilePicker() {
+    filePicker.current.showModal();
+    filePicker.current.querySelector('input')?.focus();
+  }
+
+  function chooseFile(nextPath) {
+    filePicker.current.close();
+    setDockExpanded(false);
+    openFile(nextPath);
+    focusEditor();
   }
 
   function closeFile(closedPath) {
@@ -196,114 +226,252 @@ function Editor({ project, onSolved }) {
     setOpenFiles(next);
   }
 
+  function showSidebar(name, focus = false) {
+    setDockExpanded(false);
+    setSidebar(name);
+    setSidebarOpen(true);
+    if (name === 'discussion') setOpenDiscussion(true);
+    if (focus) globalThis.requestAnimationFrame(() => sidebarTabs.current?.focus());
+  }
+
   function selectTool(name) {
-    if (['Run', 'Report', 'Results'].includes(name)) setTool(name);
-    setTab(name);
+    setTool(name);
+    setDockOpen(true);
+    if (name === 'http' || name === 'terminal') setLoadedTools((previous) => ({ ...previous, practice: true }));
+    if (name === 'browser') setLoadedTools((previous) => ({ ...previous, browser: true }));
+  }
+
+  function showSubmissions() {
+    selectTool('submissions');
+    globalThis.requestAnimationFrame(() => workbenchToggle.current?.focus());
   }
 
   return (
-    <>
-      <nav className="mt-3 flex flex-wrap gap-1 lg:hidden" aria-label="Workspace sections">
-        {tabs.map((name) => (
-          <button className={panelButton} key={name} type="button" aria-pressed={tab === name}
-            onClick={() => selectTool(name)}>{name}</button>
-        ))}
-      </nav>
-      <div className="mt-3 rounded-xl border border-neutral-300 bg-white lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="col-span-full border-b border-neutral-300 px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <button className={button} type="button" onClick={submit} disabled={busy}>
-              {busy ? 'Grading in progress…' : 'Submit solution'}
-            </button>
-            <button className={button} type="button" onClick={reset}>Discard draft</button>
-            <p className="text-sm text-neutral-700 sm:ml-auto" role="status">{draftSaved ? 'Draft saved on this device.' : 'Draft could not save on this device. Keep this tab open to keep your edits.'}</p>
-          </div>
-          {error && <p className="mt-2 text-sm" role="alert">{error}</p>}
-        </div>
-        <aside className={`min-w-0 bg-neutral-50 lg:border-r lg:border-neutral-300 ${tab === 'Task' || tab === 'Files' ? '' : 'hidden lg:block'}`}>
-          <section className={`${tab === 'Task' ? '' : 'hidden lg:block'} border-b border-neutral-200 p-3`}>
-            <h2 className="text-sm font-semibold">Task · {project.points} points</h2>
-            <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-6 text-neutral-700"
-              tabIndex={0} aria-label="Challenge requirements">{project.requirements}</div>
-          </section>
-          <section className={`${tab === 'Files' ? '' : 'hidden lg:block'} p-2.5`}>
-            <ProjectFiles files={project.files} selected={path} changed={changed} onOpen={openFile} />
-          </section>
-        </aside>
+    <section className="workspace" aria-labelledby="workspace-title" onKeyDown={(event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p' && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        if (!filePicker.current.open) showFilePicker();
+      }
+    }}>
+      <FilePicker dialog={filePicker} files={project.files} onChoose={chooseFile} />
+      <header className="workspace-header">
+        <button type="button" className="workspace-back workspace-button" onClick={onClose} aria-label="Back to challenges">
+          <span aria-hidden="true">←</span><span className="workspace-back-label">Challenges</span>
+        </button>
         <div className="min-w-0">
-          <section className={tab === 'Code' ? '' : 'hidden lg:block'} aria-label="Code editor">
-            <div className="overflow-hidden border-b border-neutral-300">
-              <ul className="flex overflow-x-auto border-b border-neutral-300 bg-neutral-100" aria-label="Open files">
+          <h1 id="workspace-title">{project.title}</h1>
+          <p className="workspace-meta">{project.points} {project.points === 1 ? 'point' : 'points'}</p>
+        </div>
+        <div className="workspace-actions">
+          <details className="workspace-options" ref={options} onKeyDown={(event) => {
+            if (event.key === 'Escape' && options.current.open) {
+              event.preventDefault();
+              options.current.open = false;
+              options.current.querySelector('summary')?.focus();
+            }
+          }}>
+            <summary className="workspace-button" aria-label="Workspace options" title="Workspace options">•••</summary>
+            <div className="workspace-options-items">
+              <button type="button" onClick={() => { options.current.open = false; showSidebar('report', true); }}>Write report</button>
+              <a href={`/api/projects/${project.slug}/starter.zip`} download onClick={() => { options.current.open = false; }}>Download starter ZIP</a>
+              <button type="button" disabled={!changed.size && !draft.report} onClick={() => {
+                options.current.open = false;
+                options.current.querySelector('summary')?.focus();
+                reset();
+              }}>Discard draft</button>
+            </div>
+          </details>
+          <button className="workspace-submit" type="button" onClick={submit} disabled={busy}>
+            {busy ? 'Grading…' : 'Submit solution'}
+          </button>
+        </div>
+      </header>
+      {(error || !draftSaved) && <p className="workspace-alert" role={error ? 'alert' : 'status'}>
+        {error || 'Draft could not save on this device. Keep this tab open to retain your edits.'}
+      </p>}
+      <div className="workspace-frame" data-expanded={dockExpanded && dockOpen}>
+        <nav className="workspace-compact-nav" aria-label="Project navigation">
+          <button className="workspace-button" type="button" ref={compactFiles}
+            aria-controls="workspace-sidebar" aria-expanded={sidebarOpen && sidebar === 'files'}
+            onClick={() => showSidebar('files', true)}>Explorer</button>
+          <button className="workspace-button" type="button" aria-controls="workspace-sidebar"
+            aria-expanded={sidebarOpen && sidebar !== 'files'} onClick={() => showSidebar('brief', true)}>Brief</button>
+        </nav>
+        <div className="workspace-stage" data-sidebar-open={sidebarOpen} data-sidebar={sidebar}>
+          <aside className="workspace-sidebar" id="workspace-sidebar" aria-label="Project">
+            <nav className="workspace-sidebar-nav" aria-label="Project panels" tabIndex={-1} ref={sidebarTabs}>
+              <button className="workspace-tab" type="button" aria-pressed={sidebar === 'files'}
+                onClick={() => showSidebar('files')}>Explorer</button>
+              <button className="workspace-tab" type="button" aria-pressed={sidebar !== 'files'}
+                onClick={() => showSidebar('brief')}>Brief</button>
+              <button className="workspace-button workspace-sidebar-close" type="button" aria-label="Back to editor"
+                onClick={() => { setSidebarOpen(false); focusEditor(); }}>×</button>
+            </nav>
+            <div className="workspace-sidebar-content">
+              <div hidden={sidebar !== 'files'}>
+                <ProjectFiles files={project.files} selected={path} changed={changed} onOpen={openFile} />
+              </div>
+              <section className="workspace-brief" hidden={sidebar !== 'brief'} aria-labelledby="challenge-brief">
+                <h2 id="challenge-brief">Challenge brief</h2>
+                <TaskBrief text={project.requirements} title={project.title} />
+                <div className="workspace-brief-actions">
+                  <button className="workspace-button" type="button" onClick={() => showSidebar('report', true)}>Write report</button>
+                  <button className="workspace-button" type="button" onClick={() => showSidebar('discussion', true)}>Discussion</button>
+                </div>
+              </section>
+              <section className="workspace-brief" hidden={sidebar !== 'report'} aria-labelledby="report-heading">
+                <button type="button" className="workspace-button" onClick={() => showSidebar('brief', true)}>← Brief</button>
+                <h2 id="report-heading"><label htmlFor="solution-report">Solution report</label></h2>
+                <p id="solution-report-hint">Optional. Describe the bugs, your fixes and any further improvements.</p>
+                <textarea className="w-full resize-y rounded border border-neutral-400 bg-white p-2 text-sm" rows={9} maxLength={20_000}
+                  id="solution-report" aria-describedby="solution-report-hint" value={draft.report}
+                  onChange={(event) => setDraft((previous) => ({ ...previous, report: event.target.value }))} />
+              </section>
+              {openDiscussion && <div className="workspace-brief" hidden={sidebar !== 'discussion'}>
+                <button type="button" className="workspace-button" onClick={() => showSidebar('brief', true)}>← Brief</button>
+                <ProjectDiscussion slug={project.slug} />
+              </div>}
+            </div>
+          </aside>
+          <section className="workspace-editor" aria-label="Code editor" tabIndex={-1} ref={editorRegion}>
+            <div className="workspace-editor-bar">
+              <ul className="workspace-file-tabs" aria-label="Open files">
                 {openFiles.map((file) => (
-                  <li className={`flex shrink-0 items-center border-r border-neutral-300 ${file === path ? 'bg-white' : ''}`} key={file}>
+                  <li key={file} data-current={file === path}>
                     <button type="button" aria-pressed={file === path} title={file}
                       aria-label={changed.has(file) ? `${file}, modified` : file}
-                      className="max-w-48 truncate px-3 py-2.5 font-mono text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 aria-pressed:font-semibold"
-                      onClick={() => setPath(file)}>{file.split('/').at(-1)}{changed.has(file) && <span aria-hidden="true"> ●</span>}</button>
-                    {openFiles.length > 1 && (
-                      <button type="button" aria-label={`Close ${file}`} title={`Close ${file}`}
-                        className="mr-1 rounded px-2 py-1 text-lg leading-none hover:bg-neutral-200 focus-visible:outline-2"
-                        onClick={() => closeFile(file)}>×</button>
-                    )}
+                      className="workspace-file-name" onClick={() => setPath(file)}>
+                      {file.split('/').at(-1)}{changed.has(file) && <span className="workspace-modified" aria-hidden="true" />}
+                    </button>
+                    {openFiles.length > 1 && <button type="button" aria-label={`Close ${file}`} className="workspace-file-close"
+                      onClick={() => closeFile(file)}>×</button>}
                   </li>
                 ))}
               </ul>
-              <div className="break-all border-b border-neutral-200 px-3 py-1.5 font-mono text-xs text-neutral-700">{path}</div>
-              <EditorBoundary key={editorRevision} path={path} content={current?.content ?? ''} onChange={updateFile} />
+              <button type="button" className="workspace-open-file" title="Open file (Ctrl or ⌘ + P)"
+                aria-keyshortcuts="Control+P Meta+P" aria-haspopup="dialog" onClick={showFilePicker}>Open file</button>
             </div>
-          </section>
-          <nav className="hidden border-b border-neutral-200 px-2 py-1 lg:flex lg:gap-1" aria-label="Workspace tools">
-            {['Run', 'Results', 'Report'].map((name) => (
-              <button className={panelButton} key={name} type="button" aria-pressed={tool === name}
-                onClick={() => selectTool(name)}>{name}</button>
-            ))}
-          </nav>
-          <div className={`p-3 ${tab === 'Run' ? '' : tool === 'Run' ? 'hidden lg:block' : 'hidden'}`}>
-            <PracticePanel slug={project.slug} files={draft.files} />
-          </div>
-          <div className={`p-3 ${tab === 'Report' ? '' : tool === 'Report' ? 'hidden lg:block' : 'hidden'}`}>
-            <label className="font-semibold" htmlFor="solution-report">Report (optional)</label>
-            <p className="mt-1 text-sm text-neutral-700" id="solution-report-hint">Describe the bugs, how you fixed them, and any further improvements.</p>
-            <textarea className="mt-2 block w-full rounded border border-neutral-400 p-3" rows={4} maxLength={20_000}
-              id="solution-report" aria-describedby="solution-report-hint"
-              value={draft.report} onChange={(event) => setDraft((previous) => ({ ...previous, report: event.target.value }))} />
-          </div>
-          <section className={`p-3 ${tab === 'Results' ? '' : tool === 'Results' ? 'hidden lg:block' : 'hidden'}`} aria-label="Submission results">
-            <h2 className="font-semibold">Submission results</h2>
-            {!attempts.length && <p className="mt-2">Your results will appear after you submit.</p>}
-            {attempts.length > 0 && (
-              <label className="mt-2 block">Attempt
-                <select className="ml-2 max-w-full rounded border border-neutral-400 p-2" value={selectedId ?? ''}
-                  onChange={(event) => { setResult(null); setResultError(''); setSelectedId(event.target.value); }}>
-                  {attempts.map((attempt, index) => <option key={attempt.id} value={attempt.id}>
-                    {attempt.createdAt ? new Date(attempt.createdAt).toLocaleString() : 'Latest'} · {labels[attempt.status]}{index === 0 ? ' (latest)' : ''}
-                  </option>)}
-                </select>
-              </label>
-            )}
-            {resultError && (
-              <div className="mt-3"><p role="alert">{resultError}</p>
-                <button className={button} type="button" onClick={() => setRetry((count) => count + 1)}>Retry status</button>
-              </div>
-            )}
-            {selectedId && !result && !resultError && <p className="mt-3" role="status">Loading result…</p>}
-            {result?.id === selectedId && result && (
-              <div className="mt-3 rounded border border-neutral-300 p-4">
-                <p className="font-semibold" role="status">{labels[result.status]}</p>
-                {active(result.status) && <p className="mt-2">Waiting for sandbox results.</p>}
-                {result.status === 'error' && <p className="mt-2">The run could not finish. You can submit again.</p>}
-                {!active(result.status) && <p className="mt-2 text-lg font-semibold">{result.points} total points</p>}
-                {result.checks.length > 0 && <ol className="mt-2 list-inside list-decimal">
-                  {result.checks.map((passed, index) => <li key={index}>{passed ? '✓ Passed' : '× Failed'}</li>)}
-                </ol>}
-                {result.reportStatus === 'graded' ? (
-                  <p className="mt-2" role="status">{result.codePoints} code points · Report score {result.reportScore}/100 · +{result.reportBonus} bonus points</p>
-                ) : result.reportSaved && <p className="mt-2" role="status">{reportLabels[result.reportStatus]}</p>}
-              </div>
-            )}
+            {path.includes('/') && <div className="workspace-file-path" title={path}>{path}</div>}
+            <EditorBoundary key={editorRevision} path={path} content={current?.content ?? ''} onChange={updateFile} />
           </section>
         </div>
+        <section className="workspace-workbench" aria-label="Workbench" data-open={dockOpen}>
+          <div className="workspace-workbench-bar">
+            <button type="button" className="workspace-button workspace-workbench-toggle" ref={workbenchToggle}
+              aria-expanded={dockOpen} aria-controls="workbench-content" onClick={() => {
+                if (dockOpen) { setDockOpen(false); setDockExpanded(false); }
+                else selectTool(tool);
+              }}>
+              <span aria-hidden="true" className="workspace-dock-mark" />Workbench
+              <span aria-hidden="true" className="workspace-chevron" />
+            </button>
+            <span className="workspace-draft-status" role="status">{draftSaved ? 'Draft saved' : 'Draft unsaved'}</span>
+            {latest && !dockOpen && <button type="button" className="workspace-button workspace-latest"
+              onClick={showSubmissions} aria-label={'Latest submission ' + labels[latest.status]}>{labels[latest.status]}</button>}
+            {dockOpen && <button className="workspace-button workspace-expand" type="button" aria-pressed={dockExpanded}
+              onClick={() => setDockExpanded((open) => !open)}>{dockExpanded ? 'Restore editor' : 'Expand panel'}</button>}
+          </div>
+          <div className="workspace-workbench-content" id="workbench-content" hidden={!dockOpen}>
+            <nav className="workspace-tools" aria-label="Workbench tools">
+              {Object.entries(tools).filter(([name]) => hasHtml || name !== 'browser').map(([name, label]) => (
+                <button className="workspace-tab" key={name} type="button" aria-pressed={tool === name}
+                  onClick={() => selectTool(name)}>{label}</button>
+              ))}
+            </nav>
+            <div className="workspace-workbench-body">
+              {loadedTools.practice && <div hidden={tool !== 'http' && tool !== 'terminal'}>
+                <PracticePanel slug={project.slug} files={draft.files} terminal={tool === 'terminal'} />
+              </div>}
+              {loadedTools.browser && <div hidden={tool !== 'browser'}>
+                <BrowserPreview slug={project.slug} files={draft.files} />
+              </div>}
+              <div hidden={tool !== 'submissions'}>
+                <SubmissionResults attempts={attempts} selectedId={selectedId} result={result} error={resultError}
+                  onSelect={(id) => { setResult(null); setResultError(''); setSelectedId(id); }}
+                  onRetry={() => setRetry((count) => count + 1)} />
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
-    </>
+    </section>
+  );
+}
+
+function FilePicker({ dialog, files, onChoose }) {
+  const [query, setQuery] = useState('');
+  const filter = query.trim().toLowerCase();
+  const matches = files.filter(({ path }) => path.toLowerCase().includes(filter));
+
+  function navigate(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.current.close();
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const controls = [...event.currentTarget.querySelectorAll('input, ul button')];
+    const index = controls.indexOf(event.target);
+    if (index < 0 || controls.length < 2) return;
+    event.preventDefault();
+    controls[Math.max(0, Math.min(controls.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+  }
+
+  return (
+    <dialog className="workspace-picker" aria-labelledby="file-picker-title" ref={dialog}
+      onKeyDown={navigate} onClose={() => setQuery('')}>
+      <div className="workspace-picker-header">
+        <h2 id="file-picker-title">Open file</h2>
+        <button className="workspace-button" type="button" aria-label="Close file picker" onClick={() => dialog.current.close()}>×</button>
+      </div>
+      <input type="search" aria-label="Search project files" placeholder="Type a filename or path"
+        value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => {
+          if (event.key !== 'Enter' || !matches.length || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          onChoose(matches[0].path);
+        }} />
+      {matches.length > 0 ? <ul>
+        {matches.map(({ path }) => <li key={path}><button type="button" onClick={() => onChoose(path)}>{path}</button></li>)}
+      </ul> : <p role="status">No matching files.</p>}
+    </dialog>
+  );
+}
+
+function SubmissionResults({ attempts, selectedId, result, error, onSelect, onRetry }) {
+  return (
+    <section aria-labelledby="submission-results">
+      <div className="workspace-result-heading">
+        <h2 id="submission-results">Submission results</h2>
+        {attempts.length > 0 && <label>Attempt
+          <select value={selectedId ?? ''} onChange={(event) => onSelect(event.target.value)}>
+            {attempts.map((attempt, index) => <option key={attempt.id} value={attempt.id}>
+              {attempt.createdAt ? new Date(attempt.createdAt).toLocaleString() : 'Latest'} · {labels[attempt.status]}{index === 0 ? ' (latest)' : ''}
+            </option>)}
+          </select>
+        </label>}
+      </div>
+      {!attempts.length && <p className="workspace-empty">Submit your solution to see how it scores.</p>}
+      {error && <div className="mt-3"><p role="alert">{error}</p>
+        <button className="workspace-button mt-2" type="button" onClick={onRetry}>Retry status</button>
+      </div>}
+      {selectedId && !result && !error && <p className="mt-3" role="status">Loading result…</p>}
+      {result?.id === selectedId && result && (
+        <div className="workspace-result">
+          <div className="workspace-result-summary">
+            <p className="font-semibold" role="status">{labels[result.status]}</p>
+            {active(result.status) && <p>Waiting for sandbox results.</p>}
+            {result.status === 'error' && <p>The run could not finish. You can submit again.</p>}
+            {!active(result.status) && <p className="font-semibold">{result.points} total points</p>}
+          </div>
+          {result.checks.length > 0 && <ol className="workspace-checks">
+            {result.checks.map((passed, index) => <li key={index}><span>Check {index + 1}</span>
+              <span>{passed ? '✓ Passed' : '× Failed'}</span></li>)}
+          </ol>}
+          {result.reportStatus === 'graded' ? (
+            <p className="workspace-result-report" role="status">{result.codePoints} code points · Report score {result.reportScore}/100 · +{result.reportBonus} bonus points</p>
+          ) : result.reportSaved && <p className="workspace-result-report" role="status">{reportLabels[result.reportStatus]}</p>}
+        </div>
+      )}
+    </section>
   );
 }

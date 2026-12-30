@@ -10,6 +10,7 @@ AI agent ──HTTPS, agent key───────┘  └──HTTPS, worker 
 
 - Next.js serves the public website and its search metadata.
 - A separate React app serves the signed-in experience. The app and Node.js API share an origin in production so session cookies stay on the app host.
+- Optional browser previews use a different hostname. The primary API serves only bounded draft assets on that hostname, and frontend code executes in the learner's isolated browser frame.
 - The Node.js API uses routes for request dispatch, controllers for request handling, and models for database access. The auth library owns credential and session handling.
 - PostgreSQL is installed on the primary Ubuntu server, bound to loopback. The worker connects to the HTTPS API only.
 - A separate PM2 process (`grader`) grades reports through the private provider configured by `GRADER_LLM_*`.

@@ -6,6 +6,10 @@ import { claimJob, extendJob, finishJob } from '../models/validation-jobs.js';
 import { leaderboard, openWorkspace, readSubmission, submitSolution } from '../models/submissions.js';
 import { listReportGrades, overrideReportGrade } from '../models/report-grades.js';
 import { claimPracticeRun, createPracticeRun, finishPracticeRun, readPracticeRun } from '../models/practice-runs.js';
+import { listAccounts } from '../models/admin-accounts.js';
+import { addProjectComment, hideProjectComment, listProjectComments } from '../models/project-comments.js';
+import { createWorkspacePreview } from '../models/workspace-previews.js';
+import { isProjectPath } from '@crackthevibe/challenge-contract';
 import { contentType, readBody, readInput, sendError, sendJson } from './auth.js';
 
 export const pageOffset = z.string().regex(/^(?:0|[1-9]\d{0,5})$/).transform(Number).pipe(z.number().max(100_000));
@@ -21,26 +25,42 @@ const result = heartbeat.extend({
   error: z.string().min(1).max(160).optional(),
 }).refine((body) => body.error ? !body.passed : body.tests.length > 0 && body.passed === body.tests.every(({ ok }) => ok));
 const empty = z.strictObject({});
+const practiceClaim = z.strictObject({ terminal: z.literal(true).optional() });
 const retry = z.strictObject({ revision: z.int32().positive() });
+const commentInput = z.strictObject({ body: z.string().trim().min(1).max(1500).refine(validText) });
+const previewInput = z.strictObject({
+  files,
+  entry: z.string().refine(isProjectPath).regex(/\.html$/i),
+}).refine(validText);
 const submission = z.strictObject({ slug, files, report: z.string().trim().max(20_000).optional() }).refine(validText);
 const practice = z.strictObject({
   files,
-  request: z.strictObject({
+  request: z.union([z.strictObject({
     method: z.enum(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']),
     path: z.string().max(2048).regex(/^\/(?!\/)[\x21-\x7e]*$/).refine((path) => !/[\\#]/.test(path)),
     body: z.string().max(8192).optional(),
   }).refine(({ method, body }) => !body || !['GET', 'HEAD'].includes(method)),
+  z.strictObject({ mode: z.literal('terminal'), stdin: z.string().max(8192).optional(),
+    args: z.array(z.string().max(256)).max(16).optional() })]),
 }).refine(validText);
 const practiceOutcome = z.union([
   heartbeat.extend({ error: z.enum(['challenge_unreachable', 'request_failed', 'sandbox_execution_failed']) }),
   heartbeat.extend({
-    response: z.strictObject({
+    response: z.union([z.strictObject({
       status: z.number().int().min(200).max(599),
       body: z.string().max(8192).refine(validText),
       contentType: z.string().max(200).refine(validText),
       truncated: z.boolean(),
       durationMs: z.number().int().min(0).max(15_000),
-    }),
+    }), z.strictObject({
+      mode: z.literal('terminal'),
+      exitCode: z.number().int().min(0).max(255).nullable(),
+      stdout: z.string().max(4096).refine(validText),
+      stderr: z.string().max(4096).refine(validText),
+      timedOut: z.boolean(),
+      truncated: z.boolean(),
+      durationMs: z.number().int().min(0).max(15_000),
+    })]),
   }),
 ]);
 const reportOverride = z.strictObject({
@@ -74,7 +94,7 @@ async function projectInput(req, res) {
 }
 
 /** @param {string} action @param {object} context Authorized project route context. */
-export async function handleProjects(action, { req, res, pool, actor, value, offset }) {
+export async function handleProjects(action, { req, res, pool, actor, value, offset, status, config }) {
   switch (action) {
     case 'submit': {
       const data = await projectInput(req, res);
@@ -114,7 +134,24 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
     case 'agentCatalog':
     case 'catalog':
     case 'queue':
-      return sendJson(res, 200, await listProjects(pool, action === 'queue', value, action === 'catalog' ? actor : null));
+      return sendJson(res, 200, await listProjects(pool, action === 'queue', value, action === 'catalog' ? actor : null, status));
+    case 'accounts':
+      return sendJson(res, 200, await listAccounts(pool, value));
+    case 'moderateComments':
+      return sendJson(res, 200, await listProjectComments(pool, offset));
+    case 'comments':
+      return sendJson(res, 200, await listProjectComments(pool, offset, value));
+    case 'addComment': {
+      const data = await json(req, res, commentInput, 10_000);
+      if (!data) return;
+      const comment = await addProjectComment(pool, actor, value, data.body);
+      return comment ? sendJson(res, 201, comment) : sendError(res, 404, 'NOT_FOUND', 'Published challenge not found.');
+    }
+    case 'hideComment': {
+      if (!await json(req, res, empty)) return;
+      const comment = await hideProjectComment(pool, actor, value);
+      return comment ? sendJson(res, 200, comment) : sendError(res, 404, 'NOT_FOUND', 'Visible comment not found.');
+    }
     case 'leaderboard':
       return sendJson(res, 200, await leaderboard(pool, value));
     case 'reportGrades':
@@ -153,6 +190,17 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
     }
     case 'readPractice':
       return sendJson(res, 200, { run: await readPracticeRun(pool, actor, value) });
+    case 'createPreview': {
+      if (!config.PREVIEW_URL) return sendError(res, 503, 'PREVIEW_UNAVAILABLE', 'The preview host has not been configured.');
+      const data = await json(req, res, previewInput, maxPackageBytes);
+      if (!data) return;
+      const preview = await createWorkspacePreview(pool, actor, { slug: value, ...data });
+      if (preview.status === 'missing') return sendError(res, 404, 'NOT_FOUND', 'Published challenge not found.');
+      if (preview.status) return sendError(res, 400, 'INVALID_PREVIEW', 'Choose an HTML file from the original paths.');
+      return sendJson(res, 201, {
+        url: `${config.PREVIEW_URL}/_preview/${preview.id}/${data.entry}`, expiresAt: preview.expiresAt,
+      });
+    }
     case 'decision': {
       const data = await json(req, res, decision);
       if (!data) return;
@@ -167,8 +215,9 @@ export async function handleProjects(action, { req, res, pool, actor, value, off
     }
     case 'claim':
     case 'practiceClaim': {
-      if (!await json(req, res, empty)) return;
-      const job = action === 'claim' ? await claimJob(pool, actor) : await claimPracticeRun(pool, actor);
+      const options = await json(req, res, action === 'claim' ? empty : practiceClaim);
+      if (!options) return;
+      const job = action === 'claim' ? await claimJob(pool, actor) : await claimPracticeRun(pool, actor, Boolean(options.terminal));
       return job ? sendJson(res, 200, job) : res.writeHead(204).end();
     }
     case 'practiceResult': {

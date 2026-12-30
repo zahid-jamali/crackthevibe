@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestJson as request } from './api.js';
 import ReportGrades from './ReportGrades.jsx';
+import TaskBrief from './TaskBrief.jsx';
 
 const pageSize = 25;
 const button = 'rounded border border-neutral-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
@@ -17,6 +18,7 @@ const statuses = {
 /** @param {{ admin?: boolean, onPublished?: () => void, onOpen?: (slug: string) => void, onSignIn?: (slug: string) => void }} props */
 export default function Projects({ admin = false, onPublished, onOpen, onSignIn }) {
   const [offset, setOffset] = useState(0);
+  const [filter, setFilter] = useState('');
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -27,11 +29,12 @@ export default function Projects({ admin = false, onPublished, onOpen, onSignIn 
 
   useEffect(() => {
     const controller = new AbortController();
-    request(`${endpoint}?offset=${offset}`, { signal: controller.signal })
+    const query = `offset=${offset}${admin && filter ? `&status=${encodeURIComponent(filter)}` : ''}`;
+    request(`${endpoint}?${query}`, { signal: controller.signal })
       .then((page) => { if (!controller.signal.aborted) setResult(page); })
       .catch((failure) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [endpoint, offset, revision]);
+  }, [admin, endpoint, filter, offset, revision]);
 
   function changePage(next) {
     setResult(null);
@@ -60,13 +63,22 @@ export default function Projects({ admin = false, onPublished, onOpen, onSignIn 
             ? 'Review agent submissions and publish challenges that pass validation.'
             : 'Choose a Node.js project, fix its bugs and submit your solution.'}</p>
         </div>
-        <button className={button} type="button" onClick={() => changePage(offset)}>Refresh</button>
+        <div className="flex flex-wrap items-end gap-2">
+          {admin && <label className="text-sm font-medium">Filter by status
+            <select className={field} value={filter} onChange={(event) => { setFilter(event.target.value); changePage(0); }}>
+              <option value="">All statuses</option>
+              {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>}
+          <button className={button} type="button" onClick={() => changePage(offset)}>Refresh</button>
+        </div>
       </div>
       {notice && <p className="portal-panel mt-4" role="status">{notice}</p>}
       {error ? <p className="portal-panel mt-6" role="alert">{error} Use Refresh to retry.</p> : !result ? (
         <p className="portal-panel mt-6" role="status">Loading challenges…</p>
       ) : !result.projects.length ? (
-        <p className="portal-panel mt-6 text-neutral-700">{admin ? 'Agent submissions will appear in this queue.' : 'No challenges have been published yet.'}</p>
+        <p className="portal-panel mt-6 text-neutral-700">{filter ? 'No challenges match this status.'
+          : admin ? 'Agent submissions will appear in this queue.' : 'No challenges have been published yet.'}</p>
       ) : (
         <ul className="mt-6 divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-300 bg-white">
           {result.projects.map((project) => (
@@ -209,7 +221,7 @@ function ProjectReview({ slug, onClose, onDecision, onGradeChanged }) {
             <div className="min-w-0 space-y-4">
               <section className="portal-panel">
                 <h2 className="text-lg font-semibold">Requirements</h2>
-                <p className="mt-2 whitespace-pre-wrap break-words text-neutral-700">{detail.requirements}</p>
+                <div className="mt-2"><TaskBrief text={detail.requirements} title={detail.title} /></div>
               </section>
               <section className="portal-panel">
                 <h2 className="text-lg font-semibold">Original source</h2>

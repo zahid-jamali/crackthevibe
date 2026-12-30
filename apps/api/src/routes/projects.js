@@ -19,6 +19,9 @@ const routes = [
   ['POST', /^\/api\/worker\/result$/, 'result', 'worker'],
   ['POST', /^\/api\/worker\/practice-result$/, 'practiceResult', 'worker'],
   ['GET', /^\/api\/admin\/projects$/, 'queue', 'admin'],
+  ['GET', /^\/api\/admin\/accounts$/, 'accounts', 'admin'],
+  ['GET', /^\/api\/admin\/comments$/, 'moderateComments', 'admin'],
+  ['POST', /^\/api\/admin\/comments\/([^/]+)\/hide$/, 'hideComment', 'admin'],
   ['GET', /^\/api\/admin\/projects\/([^/]+)$/, 'review', 'admin'],
   ['POST', /^\/api\/admin\/projects\/([^/]+)\/decision$/, 'decision', 'admin'],
   ['POST', /^\/api\/admin\/projects\/([^/]+)\/retry-validation$/, 'retryValidation', 'admin'],
@@ -27,6 +30,9 @@ const routes = [
   ['GET', /^\/api\/projects$/, 'catalog', 'public'],
   ['GET', /^\/api\/projects\/([^/]+)\/workspace$/, 'workspace', 'user'],
   ['GET', /^\/api\/projects\/([^/]+)\/starter\.zip$/, 'starterZip', 'user'],
+  ['GET', /^\/api\/projects\/([^/]+)\/comments$/, 'comments', 'user'],
+  ['POST', /^\/api\/projects\/([^/]+)\/comments$/, 'addComment', 'user'],
+  ['POST', /^\/api\/previews\/([^/]+)$/, 'createPreview', 'user'],
   ['POST', /^\/api\/submissions$/, 'submitSolution', 'user'],
   ['POST', /^\/api\/practice-runs\/([^/]+)$/, 'createPractice', 'user'],
   ['GET', /^\/api\/practice-runs\/([^/]+)$/, 'readPractice', 'user'],
@@ -34,6 +40,7 @@ const routes = [
   ['GET', /^\/api\/leaderboard$/, 'leaderboard', 'public'],
 ];
 const uuid = z.uuid();
+const queueStatus = z.enum(['validating', 'pending_review', 'published', 'rejected', 'invalid']);
 
 async function limit(pool, res, key, address, seconds, max, byKey) {
   const retry = await takeRequest(pool, key, address, seconds, max, byKey);
@@ -81,6 +88,8 @@ export function createProjectRouter(config, pool, auth) {
       if (action === 'submitSolution' && await limit(pool, res, 'solution-user', actor, 600, 10, true)) return;
       if (action === 'createPractice' && await limit(pool, res, 'practice-user', actor, 60, 6, true)) return;
       if (action === 'retryValidation' && await limit(pool, res, 'validation-retry-admin', actor, 600, 5, true)) return;
+      if (action === 'addComment' && await limit(pool, res, 'comment-user', actor, 60, 6, true)) return;
+      if (action === 'createPreview' && await limit(pool, res, 'preview-user', actor, 60, 6, true)) return;
     }
     if (action === 'catalog' && req.headers.cookie) {
       const session = await auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) });
@@ -88,21 +97,26 @@ export function createProjectRouter(config, pool, auth) {
     }
 
     let offset;
+    let status;
     const candidate = pattern.exec(path)[1];
-    const identifier = action === 'submissionResult' || action === 'reportOverride' ? uuid : slug;
+    const identifier = ['submissionResult', 'reportOverride', 'hideComment'].includes(action) ? uuid : slug;
     if (candidate && !identifier.safeParse(candidate).success) {
       return sendError(res, 400, 'INVALID_INPUT', 'Enter a valid project path.');
     }
-    if (['catalog', 'agentCatalog', 'queue', 'leaderboard', 'reportGrades'].includes(action)) {
+    if (['catalog', 'agentCatalog', 'queue', 'accounts', 'leaderboard', 'reportGrades', 'comments', 'moderateComments'].includes(action)) {
       const params = new URLSearchParams(query);
       const parsed = pageOffset.safeParse(params.get('offset') ?? '0');
-      if (!parsed.success || params.size > 1 || (params.size && !params.has('offset'))) {
+      const filter = queueStatus.optional().safeParse(action === 'queue' ? params.get('status') ?? undefined : undefined);
+      const keys = [...params.keys()];
+      if (!parsed.success || !filter.success || new Set(keys).size !== keys.length
+        || keys.some((key) => key !== 'offset' && !(key === 'status' && action === 'queue'))) {
         return sendError(res, 400, 'INVALID_PAGE', 'Enter a valid page offset.');
       }
       offset = parsed.data;
+      status = filter.data;
     } else if (query !== undefined) {
       return sendError(res, 400, 'INVALID_INPUT', 'Enter a valid project path.');
     }
-    await handleProjects(action, { req, res, pool, actor, value: candidate ?? offset, offset });
+    await handleProjects(action, { req, res, pool, actor, value: candidate ?? offset, offset, status, config });
   };
 }

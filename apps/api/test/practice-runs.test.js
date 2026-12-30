@@ -71,3 +71,24 @@ test('an expired practice lease is never reused and the learner can start again'
   assert.equal(next.status, 202);
   assert.notEqual((await next.json()).id, before.id);
 });
+
+test('only console-capable workers claim terminal practice', databaseTest, async (t) => {
+  const { call, sample, worker, account, publishedFixture } = await solutionFixture(t);
+  await publishedFixture();
+  const { cookie } = await account('Terminal learner');
+  const path = `practice-runs/${sample.slug}`;
+  const input = { mode: 'terminal', stdin: 'hello\n' };
+  assert.equal((await call(path, { cookie, body: { files: sample.files, request: { ...input, command: 'anything' } } })).status, 400);
+  const queued = await call(path, { cookie, body: { files: sample.files, request: input } });
+  assert.equal(queued.status, 202);
+  const { id } = await queued.json();
+  assert.equal((await call('worker/practice-claim', { token: worker.token, body: {} })).status, 204);
+  const claimed = await call('worker/practice-claim', { token: worker.token, body: { terminal: true } });
+  assert.equal(claimed.status, 200);
+  assert.deepEqual((await claimed.json()).request, input);
+  const http = { status: 200, body: '', contentType: '', durationMs: 1, truncated: false };
+  assert.equal((await call('worker/practice-result', { token: worker.token, body: { jobId: id, response: http } })).status, 409);
+  const response = { mode: 'terminal', exitCode: 3, timedOut: false, stdout: 'hello\n', stderr: 'fixture', durationMs: 1, truncated: false };
+  assert.equal((await call('worker/practice-result', { token: worker.token, body: { jobId: id, response } })).status, 200);
+  assert.deepEqual((await (await call(path, { cookie })).json()).run.result, response);
+});

@@ -18,6 +18,8 @@ The validation retry migration adds an audit action for retries. A retry resets 
 
 Practice runs use a separate queue with one latest row per learner. Claims use a 90-second worker lease. Source files and request content are cleared after completion or expiry. Practice results are excluded from submissions, report grading and leaderboard totals.
 
+Workspace previews keep one short-lived asset snapshot per learner. Expired snapshots are removed in bounded batches on creation and are never served after expiry. Project comments are append-only for learners. Superadmin moderation hides the original text from the learner feed and records the actor in the audit log.
+
 | Table | Key fields |
 |---|---|
 | users, sessions, ... | managed by the auth library, plus `role`, `banned` |

@@ -12,7 +12,7 @@
 1. Sign up or log in.
 2. Pick a challenge. Read the requirements and bug reports.
 3. Browse all files in the editor and fix the code.
-4. Use Run to send an HTTP request to a temporary sandbox running the draft. Inspect the response and keep editing.
+4. Open the Workbench to send an HTTP request, run the command-line entry in Terminal, or preview a draft HTML frontend in Browser.
 5. Optionally write a report: each issue, where, why, fix, and further suggestions.
 6. Submit. Hidden tests run on a worker. All tests pass: points. Good report: bonus points.
 
@@ -24,6 +24,8 @@ Every challenge is a debugging project with a title, public description, require
 Failures: `invalid` (validation failed), `rejected` (superadmin).
 
 ## Superadmin
+- Browse the account directory and filter the challenge queue by status.
+- Moderate public learner discussion on published challenges. Hiding a comment records the reviewer and challenge in the audit log.
 - Review original files, requirements and aggregate sandbox checks, then approve or reject with a reason. Reference solutions, hidden tests and answer keys stay server-side.
 - Archive projects; ban and unban users; create and revoke worker and agent keys.
 - See queue length, worker last-seen time and failed jobs.

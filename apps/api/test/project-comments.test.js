@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { takeRequest } from '../src/models/rate-limits.js';
+import { databaseTest, solutionFixture } from '../test-support/solution-fixture.js';
+
+test('published discussions are shared with learners and moderation is audited', databaseTest, async (t) => {
+  const { sample, call, account, superadmin, pool, publishedFixture, submitProject } = await solutionFixture(t);
+  const published = await publishedFixture();
+  await submitProject({ ...sample, slug: 'unpublished-discussion' });
+  const author = await account('Discussion author');
+  const learner = await account('Another learner');
+  const reviewer = await superadmin();
+  const path = `projects/${sample.slug}/comments`;
+  const body = { body: 'What input reproduces this behavior?' };
+  assert.equal((await call(path)).status, 401);
+  assert.equal((await call(path, { body })).status, 401);
+  assert.equal((await call('admin/comments', { cookie: author.cookie })).status, 403);
+  assert.equal((await call(path, { body: { body: '  ' }, cookie: author.cookie })).status, 400);
+  assert.equal((await call(path, { body, cookie: author.cookie, source: 'https://wrong.example.test' })).status, 403);
+  assert.equal((await call('projects/unpublished-discussion/comments', { body, cookie: author.cookie })).status, 404);
+  const posted = await call(path, { body, cookie: author.cookie });
+  assert.equal(posted.status, 201);
+  const { id } = await posted.json();
+  const feed = await (await call(path, { cookie: learner.cookie })).json();
+  assert.deepEqual(feed.comments.map(({ author, body }) => ({ author, body })), [{ author: 'Discussion author', body: body.body }]);
+
+  const moderation = `admin/comments/${id}/hide`;
+  assert.equal((await call(moderation, { cookie: author.cookie, body: {} })).status, 403);
+  assert.equal((await call(moderation, { cookie: reviewer, source: 'https://wrong.example.test', body: {} })).status, 403);
+  assert.equal((await call(moderation, { cookie: reviewer, body: {} })).status, 200);
+  assert.equal((await call(moderation, { cookie: reviewer, body: {} })).status, 404);
+  assert.deepEqual((await (await call(path, { cookie: learner.cookie })).json()).comments, []);
+  const queue = await (await call('admin/comments', { cookie: reviewer })).json();
+  assert.ok(queue.comments[0].hiddenAt);
+  const { rows: [audit] } = await pool.query('SELECT action, details FROM audit_log WHERE target = $1', [published.id]);
+  assert.deepEqual(audit, { action: 'comment_hidden', details: { commentId: id } });
+  const { rows: [owner] } = await pool.query('SELECT user_id FROM project_comments WHERE id = $1', [id]);
+  for (let index = 0; index < 6; index++) await takeRequest(pool, 'comment-user', owner.user_id, 60, 6, true);
+  assert.equal((await call(path, { cookie: author.cookie, body })).status, 429);
+});

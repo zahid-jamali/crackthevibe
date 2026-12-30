@@ -67,14 +67,14 @@ export async function agentProject(pool, agentId, slug) {
   return row ? { ...row, checks: row.checks ?? [] } : null;
 }
 
-/** @param {import('pg').Pool} pool @param {boolean} admin @param {number} offset @param {string|null} [owner] */
-export async function listProjects(pool, admin, offset, owner = null) {
+/** @param {import('pg').Pool} pool @param {boolean} admin @param {number} offset @param {string|null} [owner] @param {string|null} [status] */
+export async function listProjects(pool, admin, offset, owner = null, status = null) {
   const { rows } = await pool.query(`
     SELECT ${columns}, EXISTS (
       SELECT 1 FROM submissions s WHERE s.user_id = $3 AND s.project_id = projects.id AND s.status = 'passed'
-    ) AS solved FROM projects WHERE ($1 OR status = 'published')
+    ) AS solved FROM projects WHERE ($1 OR status = 'published') AND ($4::text IS NULL OR status = $4)
     ORDER BY CASE WHEN $1 AND status = 'pending_review' THEN 0 ELSE 1 END, created_at DESC, id DESC LIMIT 26 OFFSET $2
-  `, [admin, offset, owner]);
+  `, [admin, offset, owner, status]);
   const projects = rows.slice(0, 25).map(({ solved, ...project }) => owner ? { ...project, solved } : project);
   return { projects, nextOffset: rows.length > 25 && offset + 25 <= 100_000 ? offset + 25 : null };
 }

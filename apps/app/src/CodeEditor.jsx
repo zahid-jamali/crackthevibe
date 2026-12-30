@@ -6,20 +6,23 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 
 const theme = EditorView.theme({
-  '&': { height: 'clamp(21rem, 53vh, 42rem)', color: '#171717', backgroundColor: '#fff' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '0.875rem', lineHeight: '1.6' },
-  '.cm-content': { padding: '0.75rem 0' },
-  '.cm-line': { padding: '0 0.75rem' },
-  '.cm-gutters': { backgroundColor: '#fafafa', color: '#525252', borderRight: '1px solid #e5e5e5' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#f5f5f5' },
-  '&.cm-focused': { outline: '2px solid #404040', outlineOffset: '-2px' },
-});
+  '&': { height: '100%', color: '#e3e7ec', backgroundColor: '#16191e' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '0.875rem', lineHeight: '1.65' },
+  '.cm-content': { padding: '0.875rem 0', caretColor: '#f8fafc' },
+  '.cm-line': { padding: '0 0.875rem' },
+  '.cm-gutters': { backgroundColor: '#16191e', color: '#a1aab9', borderRight: '1px solid #353a44' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#242932' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, & ::selection': { backgroundColor: '#365479' },
+  '.cm-panels': { color: '#e2e8f0', backgroundColor: '#242932' },
+  '&.cm-focused': { outline: '2px solid #93c5fd', outlineOffset: '-2px' },
+}, { dark: true });
 
 const highlight = syntaxHighlighting(HighlightStyle.define([
-  { tag: [tags.keyword, tags.bool, tags.null], fontWeight: '700' },
-  { tag: [tags.string, tags.number, tags.regexp], color: '#404040' },
-  { tag: tags.comment, color: '#525252', fontStyle: 'italic' },
-  { tag: [tags.function(tags.variableName), tags.definition(tags.propertyName)], fontWeight: '600' },
+  { tag: [tags.keyword, tags.bool, tags.null], color: '#d8b4fe' },
+  { tag: [tags.string, tags.regexp], color: '#a7f3d0' },
+  { tag: tags.number, color: '#fcd34d' },
+  { tag: tags.comment, color: '#a1aab9', fontStyle: 'italic' },
+  { tag: [tags.function(tags.variableName), tags.definition(tags.propertyName)], color: '#93c5fd' },
 ]));
 const wrapping = new Compartment();
 const unwrapped = [];
@@ -45,6 +48,10 @@ export default function CodeEditor({ path, content, onChange, languageFor }) {
       parent: mount.current,
       extensions: [EditorView.cspNonce.of(nonce)],
     });
+    if (document.defaultView.getComputedStyle(editor.scrollDOM).display !== 'flex') {
+      editor.destroy();
+      throw new Error('Editor styles could not load');
+    }
     view.current = editor;
     return () => editor.destroy();
   }, [nonce]);
@@ -90,11 +97,11 @@ export default function CodeEditor({ path, content, onChange, languageFor }) {
 
   return (
     <>
-      <div ref={mount} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs text-neutral-700">
+      <div className="min-h-0 flex-1" ref={mount} />
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#353a44] bg-[#20242b] px-3 py-1 text-xs text-slate-200">
         <span>{language}</span>
-        <span className="hidden sm:inline">Find with Ctrl / ⌘ + F</span>
-        <button type="button" aria-pressed={wrapLines} className="ml-auto rounded px-2 py-1 hover:bg-neutral-200 focus-visible:outline-2 aria-pressed:bg-neutral-200"
+        <span className="hidden sm:inline">Ctrl / ⌘ + F to find</span>
+        <button type="button" aria-pressed={wrapLines} className="ml-auto rounded px-2 py-1 hover:bg-slate-700 focus-visible:outline-2 aria-pressed:bg-slate-700"
           onClick={() => setWrapLines((value) => !value)}>Wrap lines</button>
         <span className="font-mono tabular-nums">{cursor}</span>
       </div>

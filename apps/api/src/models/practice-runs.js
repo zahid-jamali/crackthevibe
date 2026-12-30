@@ -30,8 +30,8 @@ export async function readPracticeRun(pool, owner, slug) {
   return row ?? null;
 }
 
-/** @param {import('pg').Pool} pool @param {string} worker */
-export async function claimPracticeRun(pool, worker) {
+/** @param {import('pg').Pool} pool @param {string} worker @param {boolean} terminal */
+export async function claimPracticeRun(pool, worker, terminal) {
   await pool.query(`
     UPDATE practice_runs SET status = 'error', files = NULL, request = NULL, worker_id = NULL
     WHERE status IN ('queued', 'running') AND expires_at <= now()
@@ -40,6 +40,7 @@ export async function claimPracticeRun(pool, worker) {
     WITH selected AS (
       SELECT r.id FROM practice_runs r JOIN projects p ON p.id = r.project_id
       WHERE r.status = 'queued' AND r.expires_at > now() AND p.status = 'published'
+        AND ($2 OR r.request->>'mode' IS DISTINCT FROM 'terminal')
       ORDER BY r.created_at, r.id FOR UPDATE OF r SKIP LOCKED LIMIT 1
     ), claimed AS (
       UPDATE practice_runs r SET status = 'running', worker_id = $1, expires_at = now() + interval '90 seconds'
@@ -48,7 +49,7 @@ export async function claimPracticeRun(pool, worker) {
     SELECT r.id, 'practice' AS kind, p.runtime, p.content->>'entry' AS entry, r.files, r.request,
       p.content->'env' AS env, p.content->'services' AS services
     FROM claimed r JOIN projects p ON p.id = r.project_id
-  `, [worker]);
+  `, [worker, terminal]);
   return row;
 }
 
@@ -57,6 +58,7 @@ export async function finishPracticeRun(pool, worker, { jobId, response, error }
   const { rowCount } = await pool.query(`
     UPDATE practice_runs SET status = $3, result = $4, files = NULL, request = NULL, worker_id = NULL
     WHERE id = $1 AND worker_id = $2 AND status = 'running' AND expires_at > now()
+      AND ($3 = 'error' OR COALESCE(request->>'mode', 'http') = COALESCE($4::jsonb->>'mode', 'http'))
   `, [jobId, worker, error ? 'error' : 'finished', response ?? { error }]);
   return rowCount === 1;
 }

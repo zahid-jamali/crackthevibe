@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { request } from 'node:http';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { migrate } from '../db/migrate.js';
 import { createAuth } from '../src/models/auth.js';
@@ -16,8 +17,8 @@ export const databaseTest = {
   timeout: 30_000,
 };
 
-/** @param {import('node:test').TestContext} context @param {{ origin?: string, mode?: 'development'|'production' }} [options] */
-export async function solutionFixture(context, { origin = 'https://app.example.test', mode = 'production' } = {}) {
+/** @param {import('node:test').TestContext} context @param {{ origin?: string, mode?: 'development'|'production', previewOrigin?: string }} [options] */
+export async function solutionFixture(context, { origin = 'https://app.example.test', mode = 'production', previewOrigin } = {}) {
   assert.ok(process.env.TEST_DATABASE_URL, 'CI requires TEST_DATABASE_URL');
   const adminPool = createPool(process.env.TEST_DATABASE_URL);
   const schema = `solution_${randomBytes(8).toString('hex')}`;
@@ -39,7 +40,7 @@ export async function solutionFixture(context, { origin = 'https://app.example.t
   schemaCreated = true;
   await migrate(pool);
   const config = readConfig({ NODE_ENV: mode, APP_URL: origin, DATABASE_URL: url.href,
-    AUTH_SECRET: randomBytes(32).toString('hex') });
+    AUTH_SECRET: randomBytes(32).toString('hex'), PREVIEW_URL: previewOrigin });
   server = createApiServer(config, pool).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api/`;
@@ -54,6 +55,23 @@ export async function solutionFixture(context, { origin = 'https://app.example.t
         ...((body !== undefined || zip) && { Origin: source, 'Content-Type': zip ? 'application/zip' : 'application/json' }) },
       body: zip ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal: AbortSignal.timeout(7000),
+    });
+  }
+
+  function callPreview(path, { host, method = 'GET' } = {}) {
+    return new Promise((resolve, reject) => {
+      const outgoing = request(new URL(path, base), {
+        method, headers: host ? { Host: host } : undefined, signal: AbortSignal.timeout(7000),
+      }, (incoming) => {
+        const chunks = [];
+        incoming.on('data', (chunk) => chunks.push(chunk));
+        incoming.on('error', reject);
+        incoming.on('end', () => resolve(new globalThis.Response(method === 'HEAD' ? null : Buffer.concat(chunks), {
+          status: incoming.statusCode, headers: incoming.headers,
+        })));
+      });
+      outgoing.on('error', reject);
+      outgoing.end();
     });
   }
 
@@ -115,5 +133,5 @@ export async function solutionFixture(context, { origin = 'https://app.example.t
     return submitted;
   }
 
-  return { pool, sample, agent, worker, call, account, superadmin, submitProject, claim, result, publishedFixture };
+  return { pool, sample, agent, worker, call, callPreview, account, superadmin, submitProject, claim, result, publishedFixture };
 }
